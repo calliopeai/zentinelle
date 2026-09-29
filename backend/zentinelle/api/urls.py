@@ -113,6 +113,7 @@ from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
                                                     LLMProviderKeysView)
+from zentinelle.api.views.otlp import OtlpTracesView
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsChangesView, RuntimeSettingsChangeTransitionView,
@@ -190,6 +191,7 @@ urlpatterns = [
     path('secrets', SecretsView.as_view(), name='secrets'),
     path('secrets/<str:agent_id>', SecretsView.as_view(), name='secrets-agent'),
     path('events', EventsView.as_view(), name='events'),
+    path('otlp/v1/traces', OtlpTracesView.as_view(), name='otlp-traces'),
     path('heartbeat', HeartbeatView.as_view(), name='heartbeat'),
     path('evaluate', EvaluateView.as_view(), name='evaluate'),
     # The Go gateway reads the agent's tenant's stored provider key (#380).

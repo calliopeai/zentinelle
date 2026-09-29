@@ -56,7 +56,10 @@ class EventsView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        events = data['events']
+        return self.ingest(auth_endpoint, data['events'])
+
+    def ingest(self, auth_endpoint, events):
+        """The common authenticated ingest path for REST events and OTLP."""
         batch_id = f"batch_{uuid.uuid4().hex[:16]}"
 
         # Create event records. Producer IDs opt a delivery into durable
