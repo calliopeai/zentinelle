@@ -8,11 +8,17 @@ from rest_framework.views import APIView
 from zentinelle.api.auth import (ZentinelleAPIKeyAuthentication,
                                  get_endpoint_from_request)
 from zentinelle.api.permissions import PORTAL_AUTH, PortalAccess
-from zentinelle.api.serializers import ApprovalDecisionSerializer
+from zentinelle.api.serializers import (ApprovalDecisionSerializer,
+                                        EvaluateRequestSerializer)
 from zentinelle.models import AgentEndpoint, ApprovalRequest, AuditLog
 from zentinelle.schema.auth_helpers import get_request_tenant_id
-from zentinelle.services.approvals import (decide_approval_request,
-                                           issue_approval, sign_approval)
+from zentinelle.services.approvals import (context_digest,
+                                           decide_approval_request,
+                                           issue_approval,
+                                           outstanding_approval_request,
+                                           sign_approval)
+from zentinelle.services.authority import normalize_authority
+from zentinelle.services.boundary_contract import canonical_action
 from zentinelle.services.evaluation_context import normalize_context
 from zentinelle.services.policy_engine import PolicyEngine
 
@@ -79,6 +85,56 @@ class ApprovalRequestListView(APIView):
             'expires_at': h.expires_at,
             'created_at': h.created_at,
         } for h in held]})
+
+
+class ApprovalRequestLookupView(APIView):
+    """Recover the exact workload hold after reconnect, without deciding it."""
+
+    authentication_classes = [ZentinelleAPIKeyAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from zentinelle.api.views.evaluate import EvaluateView
+
+        endpoint = get_endpoint_from_request(request)
+        serializer = EvaluateRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data.get('agent_id') and data['agent_id'] != endpoint.agent_id:
+            return Response({'error': 'Agent ID mismatch'}, status=403)
+        subject = data.get('user_id')
+        context = dict(data.get('context') or {})
+        identity = getattr(request, 'verified_hub_identity', None)
+        if identity:
+            subject = identity['user_id']
+            context.update(hub_id=identity['hub_id'], hub_user=identity['hub_user'])
+        if data.get('authority'):
+            context['authority'] = data['authority']
+        try:
+            action = canonical_action(data['action'])
+            context.setdefault('resource_type', EvaluateView._resource_type_for_action(action))
+            context.setdefault('resource_id', context.get('workload_id') or context.get('tool')
+                               or context.get('tool_name') or '')
+            # Match the same normalization/authority binding used before the
+            # policy engine calculates its approval digest. Tests compare this
+            # lookup with real evaluate records, including normalized aliases.
+            context = normalize_context(context)
+            authority = normalize_authority(context.get('authority'))
+            if authority.get('tenant_id') not in (None, str(endpoint.tenant_id)):
+                raise ValueError('Authority belongs to another tenant')
+            if 'authority' in context:
+                authority.update(tenant_id=str(endpoint.tenant_id), endpoint_id=str(endpoint.pk))
+                context['authority'] = authority
+            digest = context_digest(context)
+        except (ValueError, TypeError):
+            return Response({'error': 'Invalid action context'}, status=400)
+        held = outstanding_approval_request(endpoint=endpoint, action=action, user_id=subject, digest=digest)
+        # No context, policy trace, human decision reason or bearer token is
+        # returned. Execution still polls the exact ID and re-evaluates policy.
+        return Response({'request': None if held is None else {
+            'request_id': str(held.pk), 'status': held.current_status(),
+            'expires_at': held.approval.expires_at if held.approval else held.expires_at,
+        }}, headers={'Cache-Control': 'no-store'})
 
 
 class ApprovalRequestStatusView(APIView):

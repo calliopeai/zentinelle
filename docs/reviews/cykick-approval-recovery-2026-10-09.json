@@ -1,0 +1,57 @@
+{
+  "captured": "2026-10-09",
+  "consumer": "Cykick Work (#26/#29/#80)",
+  "publication": "Local only; no push, tag, deployment, remote issue mutation or CI dispatch.",
+  "implementation": [
+    "Read-only workload POST approvals/requests/lookup binds tenant, authenticated endpoint, subject (verified hub identity overrides claims), canonical action and complete semantic digest; returns only request ID/status/expiry, never a token or captured context. No evaluation, grant or consumption on lookup.",
+    "Open approval requests reuse a live pending/approved/denied exact match under a tenant-owned endpoint row lock. Concurrent initial evaluations create one hold; expiry is not renewed. Denied holds remain denied. Consumed/expired grants are not recovered. Older duplicate rows are retained and the oldest live exact match is selected.",
+    "A retry presenting an invalid/expired/consumed approval_token cannot open a replacement hold. Current policy and native owner checks still govern execution.",
+    "Canonical UUID metadata id/policy_id references are preserved by content capture, preventing random numeric IDs from being partially redacted as PII. Non-UUID content is still scanned and credential fields are omitted."
+  ],
+  "verification": [
+    {
+      "command": "pipenv run pytest -q",
+      "result": "1121 passed, 62 skipped, 156 subtests passed in 358.06s. Actual disposable PostgreSQL 17. This full run predates the final token-retry guard; the final guard and all approval/hub/policy-action paths were then covered by the focused run and actual HTTPS consumer check below.",
+      "log": "/tmp/zentinelle-recovery-full-tests-2.log"
+    },
+    {
+      "command": "pipenv run pytest zentinelle/tests/test_approval_recovery.py zentinelle/tests/test_agent_host.py zentinelle/tests/test_hub_identity.py zentinelle/tests/test_policy_actions.py -q",
+      "result": "83 passed, 28 subtests passed in 77.10s on final sources. Includes real PostgreSQL concurrent first-request reuse, no deadline renewal, deny/expiry/consumption, exact Cykick delegation context, semantic drift refusal, tenant/endpoint/hub-user separation and token replay without another hold.",
+      "log": "/tmp/zentinelle-recovery-final-focused.log"
+    },
+    {
+      "command": "Cykick scripts/smoke_policy_owner.py --zentinelle-source <this checkout> --postgres-fixture <owned loopback manifest>",
+      "result": "Exit 0. Actual Cykick delegation_policy client against real Zentinelle WSGI HTTPS service and PostgreSQL. Recover same hold, repeat evaluation without duplication, reject changed paths, separate server-side human grant, consume once and refuse replay without replacement approval. Human grant is made through the owner service in this fixture; portal role/CSRF routing has separate backend tests.",
+      "log": "/tmp/cykick-approval-owner-2.log"
+    },
+    {
+      "result": "Final Django startup, makemigrations --check --dry-run, whole-backend flake8, isort --check-only and git diff --check pass. Python 3.12 / Django 6.1.1 local environment.",
+      "logs": [
+        "/tmp/zentinelle-recovery-final-startup.log",
+        "/tmp/zentinelle-recovery-final-migrations.log",
+        "/tmp/zentinelle-recovery-final-flake.log",
+        "/tmp/zentinelle-recovery-final-isort.log"
+      ]
+    }
+  ],
+  "findings": [
+    "Initial full suite: missing SDK checkout caused five subtest failures; restored the exact pinned SDK 404c20aec637004dc6bf81bd9fff727641caedf9 from the existing local clone, no remote fetch. One policy equivalence subtest exposed UUID false-positive redaction; fixed with a forced numeric UUID regression.",
+    "Initial real owner/client check found consumed token replay could create another held delegation request. The final guard and focused/HTTPS regression prove denial without another hold."
+  ],
+  "limits": [
+    "No live tenant, provider credentials, cloud calls, external messages or production database used. Disposable PostgreSQL and loopback HTTPS only. Full-suite skipped tests remain skipped; no deployed-service or signed cross-platform installer claim.",
+    "Lookup normalization shares canonical_action/normalize_context/normalize_authority/context_digest and is regression-compared with real evaluate output; the view still mirrors evaluate resource defaults and authority binding, so changes to those conventions require paired tests.",
+    "This enables owner-held request recovery; Cykick hosted hub-token transport, authorized device enrollment and nested native CLI questions remain separate unfinished scope."
+  ],
+  "sourceSha256": {
+    "backend/zentinelle/api/urls.py": "40e1608327a0d1c49eb8214f436ba21af8f922726e983bc3beb0f6fcc5eb0990",
+    "backend/zentinelle/api/views/approvals.py": "ed8a32b661827b6444a509f70671d942eb4a4b5d95a43a073acf0c8e7a48142d",
+    "backend/zentinelle/api/views/evaluate.py": "b6f1bae0a7c063b27927a1c83ab415dd0292e4c746bcd9ad56a873b5a8f816b0",
+    "backend/zentinelle/services/approvals.py": "d016d5f214879332af8870097f72e81918a94144a8d2c1978c31a0d9522540af",
+    "backend/zentinelle/services/content_capture.py": "a8a17fbb27f0ff93a0bca4c2f70aca96d7b19da5d0575523fffa915bfa3ef9c3",
+    "backend/zentinelle/tests/test_approval_recovery.py": "7625902cadc0a69f7808766a72140bdfbb610b9c40948661e3e796f358549be2",
+    "backend/zentinelle/tests/test_hub_identity.py": "29ed3819dde414aeb04b562353247fed7cbce47514c32f04b11d922d5e02b0b9",
+    "docs/agent-host.md": "91d43e350447ebf716681f9eb958b0a4927a9227786bfa76096cff80d31585d6",
+    "memory.md": "3ef1bced93c28f7adff7fd2fd2d8b77cfd11cc33427429bb26cbe491100234fb"
+  }
+}

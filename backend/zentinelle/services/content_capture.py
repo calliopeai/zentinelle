@@ -7,7 +7,7 @@ from django.conf import settings
 CONTENT_KEYS = {'input', 'output', 'input_text', 'output_text', 'input_content', 'output_content',
                 'request_body', 'response_body', 'messages', 'prompt', 'system_prompt', 'tool_args',
                 'tool_input', 'tool_calls', 'tool_outputs', 'rag_context', 'extracted_text', 'content'}
-UUID_REFERENCE_KEYS = {'approval_request_id', 'trace_id', 'evidence_id', 'event_id', 'action_id'}
+UUID_REFERENCE_KEYS = {'id', 'policy_id', 'approval_request_id', 'trace_id', 'evidence_id', 'event_id', 'action_id'}
 SECRET_KEYS = {'api_key', 'apikey', 'authorization', 'password', 'secret', 'token', 'approval_token'}
 
 

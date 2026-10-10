@@ -103,7 +103,10 @@ class EvaluateView(APIView):
             # A host can keep the call pending, so an action blocked only for
             # want of a human approval is held for one instead of refused.
             # Other workloads keep receiving deny, as before.
-            if is_host and result.approval_required:
+            # A failed token retry must not silently become a fresh request.
+            # A changed/expired/consumed grant is a refusal; a new intentional
+            # request omits the token and can be reviewed separately.
+            if is_host and result.approval_required and 'approval_token' not in context:
                 held, timeout = open_approval_request(
                     endpoint=auth_endpoint, action=action, user_id=data.get('user_id'),
                     result=result, trace_id=trace_id,
@@ -125,6 +128,8 @@ class EvaluateView(APIView):
         # `allowed` stays false for ask, so a client reading only that field
         # still refuses the call.
         decision = 'ask' if held is not None else 'allow' if result.allowed else 'deny'
+        if held is not None and held.status == 'denied':
+            decision = 'deny'
         # Log evaluation (async) and interaction (for monitoring)
         normalized_data = {**data, 'action': action}
         self._log_evaluation(auth_endpoint, normalized_data, result, trace_id, decision, held)
@@ -135,7 +140,7 @@ class EvaluateView(APIView):
             'trace_id': trace_id,
             'decision': decision,
             'allowed': result.allowed,
-            'reason': result.reason,
+            'reason': 'This action was denied by an approver' if held is not None and held.status == 'denied' else result.reason,
             'policies_evaluated': result.policies_evaluated,
             'coverage': result.coverage,
             'warnings': result.warnings,

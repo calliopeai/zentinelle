@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.core import signing
 from django.db import router, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from zentinelle.models.approval import ApprovalRequest, ExecutionApproval
@@ -97,6 +98,19 @@ def approval_timeout(policies):
     return max(1, min([300] + [int(p.config.get('approval_timeout_seconds', 300)) for p in policies]))
 
 
+def outstanding_approval_request(*, endpoint, action, user_id, digest):
+    """Read an exact workload/subject/action hold; never issue or consume a grant."""
+    now = timezone.now()
+    return ApprovalRequest.objects.filter(
+        tenant_id=endpoint.tenant_id, endpoint_id_ext=str(endpoint.pk),
+        subject=str(user_id or ''), action=action, context_digest=digest,
+    ).filter(
+        Q(status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.DENIED], expires_at__gt=now)
+        | Q(status=ApprovalRequest.Status.APPROVED, approval__expires_at__gt=now,
+            approval__consumed_at__isnull=True)
+    ).select_related('approval').order_by('created_at', 'pk').first()
+
+
 def open_approval_request(*, endpoint, action, user_id, result, trace_id):
     """Hold an evaluated action whose only blocker is a missing approval.
 
@@ -106,12 +120,27 @@ def open_approval_request(*, endpoint, action, user_id, result, trace_id):
     """
     from zentinelle.services.policy_engine import PolicyEngine
     timeout = approval_timeout(PolicyEngine().get_effective_policies(endpoint, user_id))
-    held = ApprovalRequest.objects.create(
-        tenant_id=endpoint.tenant_id, endpoint_id_ext=str(endpoint.pk), subject=str(user_id or ''),
-        action=action, context_digest=result.context['_approval_digest'], context=result.context,
-        reason=result.reason or '', trace_id=trace_id,
-        expires_at=timezone.now() + timedelta(seconds=timeout),
-    )
+    from zentinelle.models import AgentEndpoint
+
+    # The endpoint is an existing tenant-owned row. Lock it before looking for
+    # a hold so concurrent first evaluations cannot both insert one. No policy
+    # evaluator or network call runs inside this transaction.
+    with transaction.atomic(using=router.db_for_write(ApprovalRequest)):
+        AgentEndpoint.objects.select_for_update().get(tenant_id=endpoint.tenant_id, pk=endpoint.pk)
+        held = outstanding_approval_request(
+            endpoint=endpoint, action=action, user_id=user_id, digest=result.context['_approval_digest'],
+        )
+        if held is None:
+            held = ApprovalRequest.objects.create(
+                tenant_id=endpoint.tenant_id, endpoint_id_ext=str(endpoint.pk), subject=str(user_id or ''),
+                action=action, context_digest=result.context['_approval_digest'], context=result.context,
+                reason=result.reason or '', trace_id=trace_id,
+                expires_at=timezone.now() + timedelta(seconds=timeout),
+            )
+        else:
+            # Re-evaluation does not renew the original approval window.
+            deadline = held.approval.expires_at if held.approval else held.expires_at
+            timeout = max(0, int((deadline - timezone.now()).total_seconds()))
     return held, timeout
 
 

@@ -129,3 +129,13 @@ docs/wiki/        # deep technical documentation
 ## Open Issues
 
 Project board: https://github.com/orgs/calliopeai/projects/4
+
+## Local Work approval recovery (2026-10-09)
+
+Cykick Work requires read-only recovery of the exact durable Zentinelle hold after
+reload. Workload lookup now matches endpoint/tenant/subject/action/context and
+returns only a reference; the existing human decision and single-use token path
+remains authoritative. Concurrent evaluations reuse a live hold under the
+endpoint's row lock without extending its expiry. Native Work execution stays an
+explicit action. Changes are local and not deployed; broader cross-device and
+nested native question routing remain separate work.

@@ -92,6 +92,14 @@ class HubIdentityTests(AgentHostTestCase):
                       'scopes': ['access:servers!server=leo/agenthost']}
         own = self.as_agent(self.key).get(path, HTTP_X_JUPYTERHUB_USER_TOKEN='leo-token')
         self.assertEqual(own.status_code, 200)
+        lookup = reverse('zentinelle:approval-request-lookup')
+        body = {**host_tool_call(), 'user_id': 'caller-forged-user'}
+        recovered = self.as_agent(self.key).post(lookup, body, format='json', HTTP_X_JUPYTERHUB_USER_TOKEN='leo-token')
+        self.assertEqual(recovered.status_code, 200, recovered.json())
+        self.assertEqual(recovered.json()['request']['request_id'], request_id)
+        self.model = {'kind': 'user', 'name': 'alice', 'scopes': ['access:servers!server=alice/agenthost']}
+        foreign = self.as_agent(self.key).post(lookup, body, format='json', HTTP_X_JUPYTERHUB_USER_TOKEN='alice-token')
+        self.assertIsNone(foreign.json()['request'])
 
     def test_telemetry_cannot_claim_another_user(self):
         response = self.as_agent(self.key).post(reverse('zentinelle:events'), {'events': [{
@@ -110,3 +118,9 @@ class HubIdentityTests(AgentHostTestCase):
                          {'approval_request_id': reference})
         self.assertNotIn('approval_token', capture_payload({'approval_token': reference},
                                                            self.host.tenant_id))
+        numeric = '12345678-1234-4234-9234-123456789012'
+        for key in ('id', 'policy_id', 'approval_request_id'):
+            self.assertEqual(capture_payload({key: numeric}, self.host.tenant_id), {key: numeric})
+            self.assertNotEqual(capture_payload({key: 'jane.doe@example.com'}, self.host.tenant_id),
+                                {key: 'jane.doe@example.com'})
+        self.assertNotIn('approval_token', capture_payload({'approval_token': numeric}, self.host.tenant_id))

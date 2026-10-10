@@ -339,3 +339,33 @@ identity checks refuse the evaluation; there is no cache or claimed-ID fallback.
 Use TLS between services outside a trusted private network. A hub header on an
 endpoint without this administrative binding is also refused. Single-user
 agent-host endpoints without a binding retain their existing contract.
+
+### Recover a held action after reconnect
+
+`POST /api/zentinelle/v1/approvals/requests/lookup` accepts the same action,
+user and context as `/evaluate`, authenticated with the requesting workload's
+key. A verified hub identity replaces caller identity just as it does during
+evaluation. Lookup canonicalizes the action/context and matches tenant, endpoint,
+subject and the complete semantic digest. It returns `{"request": null}` or a
+bounded reference containing `request_id`, `status` and `expires_at`, with
+`Cache-Control: no-store`. It returns no grant token, captured context or reason;
+it neither evaluates policy nor consumes an approval. The portal list remains a
+separate operator-only endpoint.
+
+Reopen uses lookup, then displays the owner's pending/approved/denied state.
+Execution still requires polling that exact ID and submitting its token through
+`/evaluate` against current policy. Consumed or expired grants are not recovered.
+An approved grant may remain live beyond its original request window; lookup
+reports the grant's actual expiry. Missing/unsupported lookup is not evidence
+that no approval exists, and clients must not automatically create another hold.
+
+Repeated evaluations of the same outstanding action reuse its request without
+renewing expiry. A tenant-owned endpoint row lock serializes concurrent first
+inserts. A previously denied outstanding hold remains denied; approved holds
+still require the ordinary single-use token. Existing duplicate records from
+older servers are not rewritten; lookup selects the oldest still-live exact
+match. No new approval authority or local client decision store is introduced.
+
+A request presenting an invalid, expired or consumed `approval_token` is denied
+without opening a replacement hold. A new intentional attempt omits the token
+and undergoes current policy evaluation; replay never renews its approval.

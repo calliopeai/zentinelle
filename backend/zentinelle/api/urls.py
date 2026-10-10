@@ -95,6 +95,7 @@ from zentinelle.api.views import (AcknowledgeAlertView, AgentControlView,
 from zentinelle.api.views.approvals import (ApprovalIssueView,
                                             ApprovalRequestDecisionView,
                                             ApprovalRequestListView,
+                                            ApprovalRequestLookupView,
                                             ApprovalRequestStatusView)
 from zentinelle.api.views.assistant import (AssistantChatView,
                                             AssistantExecuteToolView)
@@ -139,6 +140,7 @@ urlpatterns = [
     path('approvals', ApprovalIssueView.as_view(), name='approval-issue'),
     # Held actions (#377): the requesting agent polls; operators list and decide.
     path('approvals/requests', ApprovalRequestListView.as_view(), name='approval-request-list'),
+    path('approvals/requests/lookup', ApprovalRequestLookupView.as_view(), name='approval-request-lookup'),
     path('approvals/requests/<uuid:request_id>', ApprovalRequestStatusView.as_view(), name='approval-request'),
     path('approvals/requests/<uuid:request_id>/decision', ApprovalRequestDecisionView.as_view(),
          name='approval-request-decision'),
