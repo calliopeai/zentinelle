@@ -17,6 +17,7 @@ resource "aws_acm_certificate" "wildcard" {
   domain_name               = local.domain
   subject_alternative_names = ["*.${local.domain}"]
   validation_method         = "DNS"
+  key_algorithm             = "EC_prime256v1"
 
   tags = merge(local.tags, {
     Name = "${local.name}-wildcard-cert"
