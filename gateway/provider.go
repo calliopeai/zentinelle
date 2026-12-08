@@ -40,6 +40,12 @@ var providers = map[string]Provider{
 		AuthHeader: "Authorization",
 		AuthPrefix: "Bearer ",
 	},
+	"bedrock": {
+		Name:       "bedrock",
+		BaseURL:    bedrockDefaultBaseURL,
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
 }
 
 // upstreamOverride, when set, sends every provider's traffic to one base URL
@@ -78,13 +84,13 @@ func DetectProvider(path string) (Provider, string, bool) {
 		slashIdx := strings.Index(rest, "/")
 		if slashIdx < 0 {
 			// /proxy/openai with no trailing path
-			provName := rest
+			provName := canonicalProviderName(rest)
 			if p, ok := providers[provName]; ok {
 				return p, "/", true
 			}
 			return Provider{}, "", false
 		}
-		provName := rest[:slashIdx]
+		provName := canonicalProviderName(rest[:slashIdx])
 		remaining := rest[slashIdx:]
 		if p, ok := providers[provName]; ok {
 			// For OpenAI/OpenRouter explicit routing, prefix /v1 if not already present
@@ -123,6 +129,14 @@ var inferenceRoutes = map[string]*regexp.Regexp{
 	"google": regexp.MustCompile(`^/v1(beta)?/models/[A-Za-z0-9._-]+:` +
 		`(generateContent|streamGenerateContent|countTokens|embedContent|batchEmbedContents)$`),
 	"openrouter": regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings)$`),
+	"bedrock":    regexp.MustCompile(`^/model/[A-Za-z0-9._:%-]+/(converse|converse-stream)$`),
+}
+
+func canonicalProviderName(name string) string {
+	if name == "aws_bedrock" {
+		return "bedrock"
+	}
+	return name
 }
 
 // IsInferenceRoute reports whether a request may be forwarded: a POST to one
@@ -143,8 +157,9 @@ var hopByHopHeaders = map[string]bool{
 	"transfer-encoding":   true,
 	"upgrade":             true,
 	"host":                true,
-	"x-zentinelle-key":    true,
-	"x-real-ip":           true,
+	"x-zentinelle-key":            true,
+	"x-zentinelle-bedrock-region": true,
+	"x-real-ip":                   true,
 	"x-forwarded-for":     true,
 	"x-forwarded-proto":   true,
 	"x-forwarded-host":    true,
@@ -158,9 +173,12 @@ var hopByHopHeaders = map[string]bool{
 // injected one. Every AuthHeader in the providers table must be listed here,
 // and a test holds the table to that.
 var clientCredentialHeaders = map[string]bool{
-	"authorization":  true,
-	"x-api-key":      true,
-	"x-goog-api-key": true,
+	"authorization":        true,
+	"x-api-key":            true,
+	"x-goog-api-key":       true,
+	"x-amz-security-token": true,
+	"x-amz-date":           true,
+	"x-amz-content-sha256": true,
 }
 
 // ShouldForwardHeader returns true if the header should be forwarded upstream.

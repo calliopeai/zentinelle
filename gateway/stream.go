@@ -41,9 +41,11 @@ func containsStreamTrue(body []byte) bool {
 	return strings.HasPrefix(rest, "true")
 }
 
-// isStreamingResponse returns true if the response content-type indicates SSE.
+// isStreamingResponse returns true if the response content-type indicates SSE
+// or AWS Bedrock binary eventstream.
 func isStreamingResponse(contentType string) bool {
-	return strings.Contains(contentType, "text/event-stream")
+	return strings.Contains(contentType, "text/event-stream") ||
+		strings.Contains(contentType, "application/vnd.amazon.eventstream")
 }
 
 // streamResponse forwards an upstream response to the client using chunked transfer

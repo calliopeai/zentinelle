@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -267,9 +268,28 @@ func loadProviderKeys(environ []string) map[string]string {
 		{"ANTHROPIC_API_KEY", "anthropic"},
 		{"GOOGLE_API_KEY", "google"},
 		{"OPENROUTER_API_KEY", "openrouter"},
+		{"AWS_BEARER_TOKEN_BEDROCK", "bedrock"},
 	} {
 		if v := os.Getenv(legacy.env); v != "" {
 			keys[legacy.provider] = v
+		}
+	}
+
+	if keys["bedrock"] == "" {
+		if ak, sk := os.Getenv("AWS_ACCESS_KEY_ID"), os.Getenv("AWS_SECRET_ACCESS_KEY"); ak != "" && sk != "" {
+			payload := map[string]string{
+				"access_key_id":     ak,
+				"secret_access_key": sk,
+			}
+			if token := os.Getenv("AWS_SESSION_TOKEN"); token != "" {
+				payload["session_token"] = token
+			}
+			if region := firstNonEmpty(os.Getenv("AWS_REGION"), os.Getenv("AWS_DEFAULT_REGION")); region != "" {
+				payload["region"] = region
+			}
+			if encoded, err := json.Marshal(payload); err == nil {
+				keys["bedrock"] = string(encoded)
+			}
 		}
 	}
 
