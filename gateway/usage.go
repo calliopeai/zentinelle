@@ -149,7 +149,7 @@ func usageMapIn(parsed map[string]interface{}) (map[string]interface{}, bool) {
 	if usage, ok := parsed["usageMetadata"].(map[string]interface{}); ok {
 		return usage, true
 	}
-	for _, wrapper := range []string{"response", "message"} {
+	for _, wrapper := range []string{"response", "message", "metadata"} {
 		if inner, ok := parsed[wrapper].(map[string]interface{}); ok {
 			if usage, ok := inner["usage"].(map[string]interface{}); ok {
 				return usage, true
@@ -171,7 +171,7 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 		usage.CacheReadTokens = jsonInt(usageMap, "cache_read_input_tokens")
 		usage.PromptTokens = jsonInt(usageMap, "input_tokens") + usage.CacheWriteTokens + usage.CacheReadTokens
 		usage.CompletionTokens = jsonInt(usageMap, "output_tokens")
-	case "openai":
+	case "openai", "openrouter":
 		usage.PromptTokens = jsonInt(usageMap, "prompt_tokens")
 		usage.CompletionTokens = jsonInt(usageMap, "completion_tokens")
 		// The Responses API names the same two counts `input_tokens` and
@@ -189,6 +189,13 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 				usage.CacheReadTokens = jsonInt(d, "cached_tokens")
 			}
 		}
+	case "bedrock", "aws_bedrock":
+		// Bedrock Converse reports uncached inputTokens beside cacheReadInputTokens
+		// and cacheWriteInputTokens; outputTokens includes reasoning tokens.
+		usage.CacheWriteTokens = jsonInt(usageMap, "cacheWriteInputTokens")
+		usage.CacheReadTokens = jsonInt(usageMap, "cacheReadInputTokens")
+		usage.PromptTokens = jsonInt(usageMap, "inputTokens") + usage.CacheWriteTokens + usage.CacheReadTokens
+		usage.CompletionTokens = jsonInt(usageMap, "outputTokens")
 	case "google":
 		// Gemini bills thinking as output and tool-use prompts as input, and
 		// counts neither in candidatesTokenCount or promptTokenCount.

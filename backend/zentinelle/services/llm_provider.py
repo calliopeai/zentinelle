@@ -128,6 +128,8 @@ def detect_provider(model_id: str) -> str:
     if shared and model_id.strip() == shared:
         return 'lmstudio'
     m = model_id.lower()
+    if m.startswith('amazon/') or 'ergo' in m:
+        return 'openrouter'
     if 'claude' in m:
         return 'anthropic'
     if m.startswith(('gpt', 'o1', 'o3', 'o4')):

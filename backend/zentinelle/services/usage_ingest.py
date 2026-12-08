@@ -51,8 +51,8 @@ _TOKEN_KEYS = {
     'output_tokens': ('output_tokens', 'completion_tokens', 'output_token_count',
                       'candidatesTokenCount', 'candidates_token_count', 'outputTokens'),
     # Flat cache counts are reported beside the input count, not inside it.
-    'cache_read_tokens': ('cache_read_tokens', 'cache_read_input_tokens', 'cacheReadTokens'),
-    'cache_write_tokens': ('cache_write_tokens', 'cache_creation_input_tokens', 'cacheWriteTokens'),
+    'cache_read_tokens': ('cache_read_tokens', 'cache_read_input_tokens', 'cacheReadInputTokens', 'cacheReadTokens'),
+    'cache_write_tokens': ('cache_write_tokens', 'cache_creation_input_tokens', 'cacheWriteInputTokens', 'cacheWriteTokens'),
 }
 
 # Cached counts that are already included in the input count they sit beside.

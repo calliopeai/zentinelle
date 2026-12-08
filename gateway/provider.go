@@ -34,6 +34,12 @@ var providers = map[string]Provider{
 		AuthHeader: "x-goog-api-key",
 		AuthPrefix: "",
 	},
+	"openrouter": {
+		Name:       "openrouter",
+		BaseURL:    "https://openrouter.ai/api",
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
 }
 
 // upstreamOverride, when set, sends every provider's traffic to one base URL
@@ -81,8 +87,8 @@ func DetectProvider(path string) (Provider, string, bool) {
 		provName := rest[:slashIdx]
 		remaining := rest[slashIdx:]
 		if p, ok := providers[provName]; ok {
-			// For OpenAI explicit routing, prefix /v1 if not already present
-			if provName == "openai" && !strings.HasPrefix(remaining, "/v1") {
+			// For OpenAI/OpenRouter explicit routing, prefix /v1 if not already present
+			if (provName == "openai" || provName == "openrouter") && !strings.HasPrefix(remaining, "/v1") {
 				remaining = "/v1" + remaining
 			}
 			return p, remaining, true
@@ -116,6 +122,7 @@ var inferenceRoutes = map[string]*regexp.Regexp{
 	"anthropic": regexp.MustCompile(`^/v1/(messages|messages/count_tokens|complete)$`),
 	"google": regexp.MustCompile(`^/v1(beta)?/models/[A-Za-z0-9._-]+:` +
 		`(generateContent|streamGenerateContent|countTokens|embedContent|batchEmbedContents)$`),
+	"openrouter": regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings)$`),
 }
 
 // IsInferenceRoute reports whether a request may be forwarded: a POST to one
