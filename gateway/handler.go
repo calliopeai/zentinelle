@@ -152,7 +152,7 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// (models/cheap/../expensive) while the provider, normalising it, serves
 	// another, so the path is resolved here, before the route check, and the
 	// resolved one is forwarded.
-	if provider.Name == "google" {
+	if provider.Name == "google" || provider.Name == "bedrock" {
 		upstreamPath = path.Clean(upstreamPath)
 	}
 	if !IsInferenceRoute(provider, r.Method, upstreamPath) {
@@ -251,7 +251,34 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 7. Build upstream URL
-	upstreamURL := provider.BaseURL + upstreamPath
+	upstreamBaseURL := provider.BaseURL
+	var bedrockCreds bedrockCredentials
+	var bedrockRegion string
+	if provider.Name == "bedrock" {
+		var parseErr error
+		bedrockCreds, parseErr = parseBedrockCredentials(apiKey)
+		if parseErr != nil {
+			logJSON("error", "invalid bedrock credentials", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"error":      parseErr.Error(),
+			})
+			writeJSONError(w, http.StatusServiceUnavailable, "invalid_provider_credentials", "configured Bedrock credentials are invalid")
+			return
+		}
+		var regionErr error
+		bedrockRegion, regionErr = resolveBedrockRegion(bedrockCreds, r.Header.Get("X-Zentinelle-Bedrock-Region"))
+		if regionErr != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_bedrock_region", regionErr.Error())
+			return
+		}
+		upstreamBaseURL = bedrockUpstreamBaseURL(provider, bedrockRegion)
+	}
+	wirePath := upstreamPath
+	if provider.Name == "bedrock" {
+		wirePath = encodeBedrockModelPath(upstreamPath)
+	}
+	upstreamURL := upstreamBaseURL + wirePath
 	if query := withoutKeyParam(r.URL.RawQuery); query != "" {
 		upstreamURL += "?" + query
 	}
@@ -289,13 +316,25 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// content from the filter. SDKs send Accept-Encoding: gzip by default.
 	upstreamReq.Header.Set("Accept-Encoding", "identity")
 
-	// Inject provider auth
-	upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
-
-	// Set Host header to upstream hostname
-	parsed, _ := url.Parse(provider.BaseURL)
+	// Set Host header to upstream hostname before signing (SigV4 signs Host).
+	parsed, _ := url.Parse(upstreamBaseURL)
 	if parsed != nil {
 		upstreamReq.Host = parsed.Host
+	}
+
+	// Inject provider auth
+	if provider.Name == "bedrock" {
+		if signErr := applyBedrockAuth(upstreamReq, body, bedrockCreds, bedrockRegion, time.Now()); signErr != nil {
+			logJSON("error", "failed to sign bedrock request", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"error":      signErr.Error(),
+			})
+			writeJSONError(w, http.StatusInternalServerError, "upstream_auth_error", "failed to authenticate Bedrock request")
+			return
+		}
+	} else {
+		upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
 	}
 
 	// Forward request ID
@@ -303,7 +342,8 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 
 	// 9. Forward request
 	upstreamStart := time.Now()
-	streaming := isStreamingRequest(body, r.Header.Get("Accept"))
+	streaming := isStreamingRequest(body, r.Header.Get("Accept")) ||
+		(provider.Name == "bedrock" && strings.HasSuffix(upstreamPath, "/converse-stream"))
 
 	logJSON("info", "forwarding request", map[string]interface{}{
 		"request_id": requestID,
@@ -463,6 +503,20 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 // authority. Reading only the body left every Gemini call with no model, and
 // so with no pricing, no model policy and no hard budget that could pass.
 func extractModel(body []byte, providerName string, upstreamPath string) string {
+	if providerName == "bedrock" {
+		if _, rest, ok := strings.Cut(upstreamPath, "/model/"); ok {
+			if end := strings.Index(rest, "/"); end >= 0 {
+				rest = rest[:end]
+			}
+			if unescaped, err := url.PathUnescape(rest); err == nil && unescaped != "" {
+				return unescaped
+			}
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+
 	if providerName == "google" {
 		if _, rest, ok := strings.Cut(upstreamPath, "/models/"); ok {
 			if end := strings.IndexAny(rest, ":/"); end >= 0 {

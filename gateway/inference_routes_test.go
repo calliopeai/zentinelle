@@ -12,10 +12,10 @@ import (
 // the policy check and the key lookup, since policy never sees them.
 func TestOnlyInferenceRoutesAreForwarded(t *testing.T) {
 	control, lookups := controlPlaneStub(t, map[string]map[string]string{
-		"sk_agent_tenant_a": {"openai": "sk-stored", "anthropic": "sk-ant-stored", "google": "g-stored", "openrouter": "sk-or-stored"},
+		"sk_agent_tenant_a": {"openai": "sk-stored", "anthropic": "sk-ant-stored", "google": "g-stored", "openrouter": "sk-or-stored", "bedrock": "br-api-key-stored"},
 	})
 	upstream, seen := recordingUpstream(t)
-	for _, name := range []string{"openai", "anthropic", "google", "openrouter"} {
+	for _, name := range []string{"openai", "anthropic", "google", "openrouter", "bedrock"} {
 		pointProviderAt(t, name, upstream.URL)
 	}
 	gw := NewGateway(storedKeyConfig(control.URL))
@@ -46,6 +46,10 @@ func TestOnlyInferenceRoutesAreForwarded(t *testing.T) {
 		{http.MethodPost, "/v1beta/models/gemini:generateContent/../../files"},
 		{http.MethodGet, "/proxy/openrouter/models"},
 		{http.MethodPost, "/proxy/openrouter/keys"},
+		{http.MethodGet, "/proxy/bedrock/foundation-models"},
+		{http.MethodGet, "/proxy/bedrock/inference-profiles"},
+		{http.MethodPost, "/proxy/bedrock/model/global.amazon.ergo-1.0/invoke"},
+		{http.MethodPost, "/proxy/bedrock/model/cheap/../../foundation-models"},
 	} {
 		if code := send(refused.method, refused.path); code != http.StatusForbidden {
 			t.Errorf("%s %s: status = %d, want 403", refused.method, refused.path, code)
@@ -61,6 +65,9 @@ func TestOnlyInferenceRoutesAreForwarded(t *testing.T) {
 		"/v1beta/models/gemini-2.5-pro:generateContent", "/v1beta/models/gemini-2.5-pro:streamGenerateContent",
 		"/v1beta/models/text-embedding-004:batchEmbedContents", "/proxy/google/v1/models/gemini:countTokens",
 		"/proxy/openrouter/chat/completions", "/proxy/openrouter/v1/chat/completions",
+		"/proxy/bedrock/model/global.amazon.ergo-1.0/converse",
+		"/proxy/bedrock/model/us.amazon.ergo-1.0/converse-stream",
+		"/proxy/aws_bedrock/model/global.amazon.ergo-1.0/converse",
 	} {
 		if code := send(http.MethodPost, allowed); code != http.StatusOK {
 			t.Errorf("POST %s: status = %d, want 200", allowed, code)
