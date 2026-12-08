@@ -395,7 +395,8 @@ class BedrockKeyManager(BaseKeyManager):
             }
             if model_id:
                 result['model_id'] = model_id
-                from zentinelle.services.usage_tracking import UsageTrackingService
+                from zentinelle.services.usage_tracking import \
+                    UsageTrackingService
                 in_cost, out_cost = UsageTrackingService.calculate_cost(
                     model=model_id,
                     input_tokens=input_tokens,

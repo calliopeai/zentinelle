@@ -1,12 +1,10 @@
 """Unit tests for AWS Bedrock telemetry and inference-profile permissions."""
-from datetime import datetime, timezone
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from zentinelle.services.key_management.bedrock_manager import (
-    BEDROCK_POLICY,
-    BedrockKeyManager,
-)
+    BEDROCK_POLICY, BedrockKeyManager)
 
 
 class TestBedrockKeyManagerTelemetry(unittest.TestCase):
