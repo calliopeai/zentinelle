@@ -92,6 +92,20 @@ class TestCalculateCostKnownModels(unittest.TestCase):
         self.assertEqual(input_cost, Decimal('0'))
         self.assertEqual(output_cost, Decimal('0'))
 
+    def test_amazon_ergo_bedrock_and_openrouter_costs(self):
+        for model, expected_in, expected_out in (
+            ('global.amazon.ergo-1.0', Decimal('1.00'), Decimal('3.00')),
+            ('us.amazon.ergo-1.0', Decimal('1.10'), Decimal('3.30')),
+            ('amazon.ergo-1.0', Decimal('1.00'), Decimal('3.00')),
+            ('amazon/ergo-1.0', Decimal('1.00'), Decimal('3.00')),
+        ):
+            with self.subTest(model=model):
+                in_cost, out_cost = UsageTrackingService.calculate_cost(
+                    model=model, input_tokens=1_000_000, output_tokens=1_000_000,
+                )
+                self.assertEqual(in_cost, expected_in)
+                self.assertEqual(out_cost, expected_out)
+
 
 class TestCalculateCostUnknownModel(unittest.TestCase):
     """An unpriced model's cost is unknown (None), never zero."""

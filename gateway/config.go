@@ -266,6 +266,7 @@ func loadProviderKeys(environ []string) map[string]string {
 		{"OPENAI_API_KEY", "openai"},
 		{"ANTHROPIC_API_KEY", "anthropic"},
 		{"GOOGLE_API_KEY", "google"},
+		{"OPENROUTER_API_KEY", "openrouter"},
 	} {
 		if v := os.Getenv(legacy.env); v != "" {
 			keys[legacy.provider] = v

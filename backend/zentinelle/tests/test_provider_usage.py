@@ -80,6 +80,56 @@ class ProviderUsageParserTests(SimpleTestCase):
         self.assertFalse(parse_usage(b'{"usage": {"input_tokens": 1', 'anthropic')['usage_reported'])
         self.assertFalse(parse_usage(b'', 'openai')['usage_reported'])
 
+    def test_bedrock_converse_usage_with_prompt_caching(self):
+        converse = json.dumps({
+            'output': {'message': {'role': 'assistant', 'content': [{'text': 'ok'}]}},
+            'stopReason': 'end_turn',
+            'usage': {
+                'inputTokens': 500,
+                'outputTokens': 120,
+                'cacheReadInputTokens': 4000,
+                'cacheWriteInputTokens': 1000,
+            },
+        })
+        for provider in ('bedrock', 'aws_bedrock'):
+            self.assertEqual(parse_usage(converse, provider), {
+                'input_tokens': 500, 'output_tokens': 120,
+                'cache_read_tokens': 4000, 'cache_write_tokens': 1000,
+                'usage_reported': True,
+            })
+
+        stream_meta = json.dumps({
+            'metadata': {
+                'usage': {
+                    'inputTokens': 250,
+                    'outputTokens': 90,
+                    'cacheReadInputTokens': 1200,
+                    'cacheWriteInputTokens': 300,
+                },
+            },
+        })
+        self.assertEqual(parse_usage(stream_meta, 'aws_bedrock'), {
+            'input_tokens': 250, 'output_tokens': 90,
+            'cache_read_tokens': 1200, 'cache_write_tokens': 300,
+            'usage_reported': True,
+        })
+
+    def test_openrouter_ergo_cached_usage(self):
+        body = json.dumps({
+            'model': 'amazon/ergo-1.0',
+            'choices': [],
+            'usage': {
+                'prompt_tokens': 5000,
+                'completion_tokens': 800,
+                'prompt_tokens_details': {'cached_tokens': 3500},
+            },
+        })
+        self.assertEqual(parse_usage(body, 'openrouter'), {
+            'input_tokens': 1500, 'output_tokens': 800,
+            'cache_read_tokens': 3500, 'cache_write_tokens': 0,
+            'usage_reported': True,
+        })
+
 
 def _upstream(case):
     body = (FIXTURES / case['file']).read_bytes()

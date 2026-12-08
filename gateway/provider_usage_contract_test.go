@@ -603,3 +603,45 @@ func TestGeminiModelPathCannotDivergeFromTheForwardedPath(t *testing.T) {
 		t.Errorf("metered model = %v, want gemini-2.5-pro", got)
 	}
 }
+
+func TestBedrockConverseAndOpenRouterErgoUsageExtraction(t *testing.T) {
+	converse := []byte(`{"stopReason":"end_turn","usage":{"inputTokens":500,"outputTokens":120,"cacheReadInputTokens":4000,"cacheWriteInputTokens":1000}}`)
+	for _, provider := range []string{"bedrock", "aws_bedrock"} {
+		got := ExtractUsage(converse, provider)
+		want := UsageData{
+			PromptTokens:     5500,
+			CompletionTokens: 120,
+			CacheReadTokens:  4000,
+			CacheWriteTokens: 1000,
+			Reported:         true,
+		}
+		if got != want {
+			t.Errorf("%s converse usage = %+v, want %+v", provider, got, want)
+		}
+	}
+
+	streamMeta := []byte(`{"metadata":{"usage":{"inputTokens":250,"outputTokens":90,"cacheReadInputTokens":1200,"cacheWriteInputTokens":300}}}`)
+	gotMeta := ExtractUsage(streamMeta, "aws_bedrock")
+	wantMeta := UsageData{
+		PromptTokens:     1750,
+		CompletionTokens: 90,
+		CacheReadTokens:  1200,
+		CacheWriteTokens: 300,
+		Reported:         true,
+	}
+	if gotMeta != wantMeta {
+		t.Errorf("bedrock metadata usage = %+v, want %+v", gotMeta, wantMeta)
+	}
+
+	openRouter := []byte(`{"model":"amazon/ergo-1.0","usage":{"prompt_tokens":5000,"completion_tokens":800,"prompt_tokens_details":{"cached_tokens":3500}}}`)
+	gotOR := ExtractUsage(openRouter, "openrouter")
+	wantOR := UsageData{
+		PromptTokens:     5000,
+		CompletionTokens: 800,
+		CacheReadTokens:  3500,
+		Reported:         true,
+	}
+	if gotOR != wantOR {
+		t.Errorf("openrouter ergo usage = %+v, want %+v", gotOR, wantOR)
+	}
+}

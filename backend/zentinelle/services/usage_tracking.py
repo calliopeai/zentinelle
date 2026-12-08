@@ -10,7 +10,7 @@ from django.utils import timezone
 from zentinelle.models.usage import UsageMetric
 
 logger = logging.getLogger(__name__)
-MODEL_PRICING_VERSION = 'catalog-2026-10-16'
+MODEL_PRICING_VERSION = 'catalog-2026-12-08'
 MILLION = Decimal(1000000)
 
 

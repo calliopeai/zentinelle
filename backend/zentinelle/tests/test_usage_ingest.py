@@ -61,6 +61,13 @@ class NormalizeTokensTest(TestCase):
         }), {'input_tokens': 12, 'output_tokens': 50,
              'cache_read_tokens': 90000, 'cache_write_tokens': 2048})
 
+    def test_bedrock_converse_cache_counts_sit_beside_the_input_count(self):
+        self.assertEqual(normalize_tokens({
+            'inputTokens': 500, 'outputTokens': 120,
+            'cacheReadInputTokens': 4000, 'cacheWriteInputTokens': 1000,
+        }), {'input_tokens': 500, 'output_tokens': 120,
+             'cache_read_tokens': 4000, 'cache_write_tokens': 1000})
+
     def test_openai_and_gemini_cached_counts_are_split_out_of_the_prompt(self):
         for payload in (
             {'prompt_tokens': 1000, 'completion_tokens': 5, 'prompt_tokens_details': {'cached_tokens': 800}},

@@ -32,6 +32,8 @@ BEDROCK_POLICY = {
                 "bedrock:InvokeModelWithResponseStream",
                 "bedrock:ListFoundationModels",
                 "bedrock:GetFoundationModel",
+                "bedrock:ListInferenceProfiles",
+                "bedrock:GetInferenceProfile",
             ],
             "Resource": "*"
         }
@@ -332,39 +334,77 @@ class BedrockKeyManager(BaseKeyManager):
             logger.error(f"Failed to list keys: {e}")
             return []
 
+    def _cloudwatch_metric(
+        self,
+        metric_name: str,
+        start_date: datetime,
+        end_date: datetime,
+        statistic: str = 'Sum',
+        model_id: Optional[str] = None,
+    ) -> float:
+        params = {
+            'Namespace': 'AWS/Bedrock',
+            'MetricName': metric_name,
+            'StartTime': start_date,
+            'EndTime': end_date,
+            'Period': 86400,
+            'Statistics': [statistic],
+        }
+        if model_id:
+            params['Dimensions'] = [{'Name': 'ModelId', 'Value': model_id}]
+        response = self.cloudwatch.get_metric_statistics(**params)
+        datapoints = response.get('Datapoints', [])
+        if not datapoints:
+            return 0.0
+        if statistic == 'Average':
+            return sum(dp['Average'] for dp in datapoints) / len(datapoints)
+        return sum(dp[statistic] for dp in datapoints)
+
     def get_key_usage(
         self,
         key_id: str,
         start_date: datetime,
-        end_date: datetime
+        end_date: datetime,
+        model_id: Optional[str] = None,
     ) -> dict:
         """
-        Get usage metrics from CloudWatch.
+        Get Bedrock invocation, token, cache, and latency telemetry from CloudWatch.
 
-        Note: Bedrock usage is tracked via CloudWatch metrics.
+        Optionally scoped to a specific model or inference profile ID (e.g.
+        ``global.amazon.ergo-1.0`` or ``us.amazon.ergo-1.0``).
         """
         try:
-            # Query CloudWatch for Bedrock invocations
-            response = self.cloudwatch.get_metric_statistics(
-                Namespace='AWS/Bedrock',
-                MetricName='Invocations',
-                StartTime=start_date,
-                EndTime=end_date,
-                Period=86400,  # Daily
-                Statistics=['Sum'],
-            )
+            invocations = int(self._cloudwatch_metric('Invocations', start_date, end_date, 'Sum', model_id))
+            input_tokens = int(self._cloudwatch_metric('InputTokenCount', start_date, end_date, 'Sum', model_id))
+            output_tokens = int(self._cloudwatch_metric('OutputTokenCount', start_date, end_date, 'Sum', model_id))
+            cache_read_tokens = int(self._cloudwatch_metric('CacheReadInputTokenCount', start_date, end_date, 'Sum', model_id))
+            cache_write_tokens = int(self._cloudwatch_metric('CacheWriteInputTokenCount', start_date, end_date, 'Sum', model_id))
+            avg_latency_ms = round(self._cloudwatch_metric('InvocationLatency', start_date, end_date, 'Average', model_id), 2)
 
-            total_invocations = sum(
-                dp['Sum'] for dp in response.get('Datapoints', [])
-            )
-
-            return {
+            result = {
                 'key_id': key_id,
                 'start_date': start_date.isoformat(),
                 'end_date': end_date.isoformat(),
-                'invocations': int(total_invocations),
+                'invocations': invocations,
+                'input_tokens': input_tokens,
+                'output_tokens': output_tokens,
+                'cache_read_tokens': cache_read_tokens,
+                'cache_write_tokens': cache_write_tokens,
+                'avg_latency_ms': avg_latency_ms,
                 'note': 'Bedrock usage is at account level, not per-key',
             }
+            if model_id:
+                result['model_id'] = model_id
+                from zentinelle.services.usage_tracking import UsageTrackingService
+                in_cost, out_cost = UsageTrackingService.calculate_cost(
+                    model=model_id,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    provider=self.provider_slug,
+                )
+                if in_cost is not None and out_cost is not None:
+                    result['estimated_cost_usd'] = float(in_cost + out_cost)
+            return result
 
         except Exception as e:
             logger.error(f"Failed to get Bedrock usage: {e}")

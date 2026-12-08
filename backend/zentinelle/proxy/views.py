@@ -91,6 +91,7 @@ PROVIDERS = {
     'anthropic': 'https://api.anthropic.com',
     'openai': 'https://api.openai.com/v1',
     'google': 'https://generativelanguage.googleapis.com',
+    'openrouter': 'https://openrouter.ai/api/v1',
 }
 
 VERTEX_REGIONS = {
@@ -114,6 +115,7 @@ _INFERENCE_PATHS = {
     'vertex': re.compile(
         r'publishers/[a-z0-9-]+/models/[A-Za-z0-9._@-]+:'
         r'(generateContent|streamGenerateContent|countTokens|rawPredict|streamRawPredict)'),
+    'openrouter': re.compile(r'chat/completions|completions|embeddings'),
 }
 
 
@@ -547,6 +549,7 @@ class ProxyView(View):
             'openai': 'OPENAI_API_KEY',
             'anthropic': 'ANTHROPIC_API_KEY',
             'google': 'GOOGLE_API_KEY',
+            'openrouter': 'OPENROUTER_API_KEY',
         }
         env_var = env_map.get(provider)
         if not env_var:
