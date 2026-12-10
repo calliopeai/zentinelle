@@ -70,7 +70,9 @@ export function ZentinelleAssistantProvider({
   const [chosen, setModel] = React.useState("");
   const model = React.useMemo(() => {
     if (chosen || loading) return chosen;
-    const newestSonnet = models.find((m) => m.value.startsWith("claude-sonnet-"));
+    const newestSonnet = models.find((m) =>
+      m.value.startsWith("claude-sonnet-"),
+    );
     return (newestSonnet ?? models[0])?.value ?? "";
   }, [chosen, loading, models]);
   const page = usePathname() ?? "/";
