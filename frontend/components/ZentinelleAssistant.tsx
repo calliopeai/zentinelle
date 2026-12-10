@@ -18,7 +18,6 @@ import {
 } from "@/ui/screens/overview/components/ZentinelleAgent";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api/zentinelle/v1";
-const DEFAULT_MODEL = "claude-sonnet-4-20250514";
 
 /** Runs an approved action as the person: the session's own request, with the action's approval token. */
 async function executeAction({
@@ -65,7 +64,15 @@ export function ZentinelleAssistantProvider({
     createZentinelleAgent(authenticatedFetch),
   );
   const { models, loading } = useAvailableModels({ requireTools: true });
-  const [model, setModel] = React.useState(DEFAULT_MODEL);
+  // No model is named here. Until someone picks one, the default is the
+  // newest Sonnet in the list (newest first); while the list loads it is
+  // empty and the backend picks its own default.
+  const [chosen, setModel] = React.useState("");
+  const model = React.useMemo(() => {
+    if (chosen || loading) return chosen;
+    const newestSonnet = models.find((m) => m.value.startsWith("claude-sonnet-"));
+    return (newestSonnet ?? models[0])?.value ?? "";
+  }, [chosen, loading, models]);
   const page = usePathname() ?? "/";
   const canMutate = useCapability("mutate");
   const actions = React.useMemo<AssistantActions>(
