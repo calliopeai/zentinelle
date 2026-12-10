@@ -220,9 +220,17 @@ class AssistantChatView(APIView):
         messages.append({'role': 'user', 'content': message})
 
         if not model:
-            model = os.environ.get(
-                'ASSISTANT_MODEL', 'claude-sonnet-4-20250514'
-            )
+            model = os.environ.get('ASSISTANT_MODEL', '')
+        if not model:
+            from zentinelle.services.llm_model_discovery import \
+                newest_anthropic_model
+            model = newest_anthropic_model(tenant_id)
+        if not model:
+            return JsonResponse({
+                'error': 'assistant_model_unavailable',
+                'detail': 'No assistant model is configured and the '
+                          'Anthropic model list could not be read.',
+            }, status=503)
 
         actor = (
             str(request.user.id)
