@@ -273,6 +273,15 @@ CORS_ALLOW_CREDENTIALS = True
 TEMPORAL_ADDRESS = os.environ.get("TEMPORAL_ADDRESS", "localhost:7233")
 TEMPORAL_NAMESPACE = os.environ.get("TEMPORAL_NAMESPACE", "zentinelle")
 TEMPORAL_TASK_QUEUE = os.environ.get("TEMPORAL_TASK_QUEUE", "zentinelle")
+# TLS to the Temporal frontend, for a server that requires client certificates:
+# a CA to check the server against, a client certificate and key (a pair: set
+# both or neither), each as PEM text or the path of a PEM file, and the name on
+# the server's certificate when the address does not carry it. All unset, the
+# client connects in plaintext.
+TEMPORAL_TLS_CA = os.environ.get("TEMPORAL_TLS_CA", "")
+TEMPORAL_TLS_CERT = os.environ.get("TEMPORAL_TLS_CERT", "")
+TEMPORAL_TLS_KEY = os.environ.get("TEMPORAL_TLS_KEY", "")
+TEMPORAL_TLS_SERVER_NAME = os.environ.get("TEMPORAL_TLS_SERVER_NAME", "")
 
 # On SIGTERM the worker stops polling and its running activities get this long
 # to finish before they are cut (a task with retries then runs again on another
