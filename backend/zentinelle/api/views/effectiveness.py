@@ -12,11 +12,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from zentinelle.api.auth import (
-    ZentinelleAPIKeyAuthentication,
-    ZentinelleServiceKeyAuthentication,
-    get_endpoint_from_request,
-)
+from zentinelle.api.auth import (ZentinelleAPIKeyAuthentication,
+                                 ZentinelleServiceKeyAuthentication,
+                                 get_endpoint_from_request)
 from zentinelle.api.permissions import PORTAL_AUTH, PortalAccess
 from zentinelle.auth.mode import is_open_mode
 from zentinelle.models import Event
