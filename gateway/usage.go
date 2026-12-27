@@ -303,13 +303,9 @@ func drainUsageReports(ctx context.Context) bool {
 // when this gateway has one, is what makes Zentinelle record the report as
 // the gateway's (#412): the agent's key alone can post usage too.
 func ReportUsage(cfg *Config, agentKey string, credential string, provider string, model string, usage UsageData, latencyMs int64, requestID string, upstreamStatus int, outcome string) {
-	// Send disjoint uncached input tokens alongside cache token counts so the
-	// backend's canonical normalize_tokens() never double-counts cached tokens.
-	uncachedPrompt := usage.PromptTokens - usage.CacheReadTokens - usage.CacheWriteTokens
-	if uncachedPrompt < 0 {
-		uncachedPrompt = 0
-	}
-
+	// prompt_tokens stays inclusive (matching provider_usage_contract_test.go),
+	// and prompt_tokens_includes_cache: true tells backend normalize_tokens()
+	// to subtract cache tokens so cached prompts are never double-counted.
 	event := UsageEvent{
 		AgentID: "", // Zentinelle resolves from the key
 		Events: []EventRow{
@@ -321,13 +317,10 @@ func ReportUsage(cfg *Config, agentKey string, credential string, provider strin
 				Payload: map[string]interface{}{
 					"provider":                    provider,
 					"model":                       model,
-					"input_tokens":                uncachedPrompt,
-					"prompt_tokens":               uncachedPrompt,
+					"prompt_tokens":               usage.PromptTokens,
+					"prompt_tokens_includes_cache": true,
 					"completion_tokens":           usage.CompletionTokens,
-					"output_tokens":               usage.CompletionTokens,
 					"total_tokens":                usage.PromptTokens + usage.CompletionTokens,
-					"cache_read_tokens":           usage.CacheReadTokens,
-					"cache_write_tokens":          usage.CacheWriteTokens,
 					"cache_read_input_tokens":     usage.CacheReadTokens,
 					"cache_creation_input_tokens": usage.CacheWriteTokens,
 					"usage_reported":              usage.Reported,

@@ -17,8 +17,8 @@ from zentinelle.api.auth import (
     ZentinelleServiceKeyAuthentication,
     get_endpoint_from_request,
 )
-from zentinelle.api.permissions import PortalAccess, is_open_mode
-from zentinelle.api.views.portal_auth import PORTAL_AUTH
+from zentinelle.api.permissions import PORTAL_AUTH, PortalAccess
+from zentinelle.auth.mode import is_open_mode
 from zentinelle.models import Event
 from zentinelle.services.effectiveness import compute_effectiveness, evaluate_contract
 
