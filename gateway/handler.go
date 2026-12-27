@@ -410,7 +410,7 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 
 		output := string(inspected)
 		if isStream {
-			output = sseText(inspected)
+			output = extractStreamText(upstreamResp.Header.Get("Content-Type"), inspected)
 		}
 
 		outcome := CheckOutputPolicy(r.Context(), g.cfg, agentKey, provider.Name, model, output)

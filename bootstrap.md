@@ -13,33 +13,38 @@ Technical reference for agents and developers working in this repo.
 
 ## What Is This
 
-Zentinelle is a standalone, MIT-licensed AI agent GRC (Governance, Risk, Compliance) platform. Companion product to [Calliope AI](https://calliope.ai) — sold and deployed independently. Self-hostable.
+Zentinelle AI is Calliope AI's standalone, MIT-licensed **GRC, Observability, and FinOps layer for AI agents**. Companion product to [Calliope AI](https://calliope.ai) — sold and deployed independently, or embedded inside Astrolift AI and Workbench. Self-hostable.
 
-**Three API surfaces:**
-- `POST /api/zentinelle/v1/*` — REST, agent-facing (register, evaluate, config, events, heartbeat, interaction)
-- `POST /gql/zentinelle/` — GraphQL, management portal (policies, dashboards, audit, risk)
-- `POST /proxy/<provider>/*` — LLM proxy, transparent passthrough with policy enforcement (anthropic, openai, google)
+**Four surfaces:**
+- `POST /api/zentinelle/v1/*` — REST, agent-facing (register, evaluate, AHP approvals, config, events, OTLP traces, heartbeat, usage, effectiveness, cluster enrollment)
+- `POST /gql/zentinelle/` — Strawberry GraphQL, management console (policies, dashboards, audit, risk, compliance, models, usage)
+- Go LLM Gateway (`gateway/`) — zero-dependency sidecar / in-cluster data plane (OpenAI, Anthropic, Google, Bedrock Converse SigV4, OpenRouter) with policy evaluation, output DLP, SSE/EventStream metering, and tenant-injected `LLMProviderKey`
+- Legacy `POST /proxy/<provider>/*` — Django LLM proxy (deprecated in favor of `gateway/`)
 
 ## Repo Structure
 
 ```
-zentinelle.git/
-├── bootstrap.md          # this file — technical reference
-├── memory.md             # project memory and decisions
-├── CLAUDE.md             # Claude Code shim
-├── agents.md             # generic agents shim
-├── antigravity.md        # Antigravity CLI shim
-├── backend/              # Django 5.0 service
+zentinelle/
+├── bootstrap.md          # canonical technical reference (read first)
+├── memory.md             # persistent project decisions and current state
+├── CLAUDE.md             # Claude Code shim -> bootstrap.md + memory.md
+├── AGENTS.md             # generic AI coding agent shim -> bootstrap.md + memory.md
+├── CODEX.md              # Codex shim -> bootstrap.md + memory.md
+├── antigravity.md        # Antigravity CLI shim -> bootstrap.md + memory.md
+├── backend/              # Django 6.1 + DRF + Strawberry GraphQL + Temporal
 │   ├── config/           # settings, URLs, WSGI/ASGI
 │   └── zentinelle/       # core Django app
-│       ├── models/       # AgentEndpoint, Policy, Event, ContentScan, etc.
-│       ├── api/          # REST endpoints (agent-facing)
-│       ├── schema/       # GraphQL (management portal)
-│       ├── services/     # policy engine, content scanner, evaluators
-│       ├── tasks/        # Background tasks (Temporal activities)
-│       └── auth/         # TenantResolver interface + implementations
-├── frontend/             # Next.js 14 GRC portal (port 3002)
-└── docs/wiki/            # deep technical docs
+│       ├── models/       # AgentEndpoint, Policy, Event, ContentScan, Budget*, etc.
+│       ├── api/          # REST endpoints (agent-facing + portal REST)
+│       ├── schema/       # Strawberry GraphQL (management console)
+│       ├── services/     # policy engine, content scanner, evaluators, FinOps, OTLP, effectiveness
+│       ├── tasks/        # Background tasks (Temporal activities & schedules)
+│       └── auth/         # TenantResolver interface + OIDC/local/delegated auth
+├── gateway/              # Zero-dependency Go LLM gateway sidecar
+├── frontend/             # Next.js 16 + React 19 + Apollo + @calliopelabs/ui (Storybook-first)
+├── deploy/               # Kubernetes manifests (gateway, Cilium/NetworkPolicy)
+├── terraform/            # AWS/GCP/Azure Terraform modules
+└── docs/                 # Product, install, and design docs (docs/design/)
 ```
 
 ## Key Architecture Decisions

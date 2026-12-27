@@ -155,10 +155,24 @@ class AssistantExecuteToolView(APIView):
         })
 
 
+class _AssistantChatAccess(PortalAccess):
+    """Allow all authenticated portal roles (including viewers) to ask the
+    assistant read-only questions. Mutations still require AssistantExecuteToolView
+    which enforces PortalAccess (can_mutate).
+    """
+
+    def has_permission(self, request, view):
+        if is_open_mode():
+            return True
+        if not request.user or not request.user.is_authenticated:
+            return False
+        return True
+
+
 class AssistantChatView(APIView):
     """Stream a GRC-aware AI assistant response."""
 
-    permission_classes = [PortalAccess]
+    permission_classes = [_AssistantChatAccess]
     authentication_classes = PORTAL_AUTH
 
     def post(self, request):
@@ -184,7 +198,7 @@ class AssistantChatView(APIView):
         if not tenant_id and is_open_mode():
             tenant_id = '00000000-0000-0000-0000-000000000001'
         if not tenant_id:
-            tenant_id = 'default'
+            return JsonResponse({'error': 'Tenant context required'}, status=403)
 
         from zentinelle.models import TenantConfig
         tenant_settings = TenantConfig.objects.filter(tenant_id=tenant_id).values_list('settings', flat=True).first() or {}

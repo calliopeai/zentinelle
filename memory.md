@@ -4,6 +4,13 @@ Persistent project memory. Decisions, context, open questions. Updated as the pr
 
 ---
 
+## December 2026 Decisions (2026-12-27)
+
+- **Canonical Bedrock provider slug:** `bedrock` is the canonical provider slug across the Go gateway, pricing catalog, `LLMProviderKey` lookups, FinOps ledger, and analytics (matching `openai`, `anthropic`, `google`, `openrouter`). `aws_bedrock` is normalized to `bedrock` as an inbound/lookup alias everywhere.
+- **`redact` action timing:** Keep `#396` fail-closed (`redact` denies on `/evaluate` when no rewritten payload is returned) through H0 stabilization; true in-place/reversible PII pseudonymization ships in H2 (`#582`).
+- **Asserting Function / Agent Effectiveness:** Zentinelle asserts not only *safe/compliant* behavior but also *effective* task accomplishment — without dragging in heavy LLM-as-a-judge eval harnesses. Effectiveness is computed deterministically from existing telemetry + optional lightweight functional outcome assertions (`task_outcome` events: completion rate, tool success/error rate, thrashing/loop detection, cost-per-completed-task, policy friction vs. productivity, and deterministic contract assertions like `max_turns`, `max_cost_usd`, `must_call_tools`, `expected_status`).
+- **Shims aligned with Astrolift:** `bootstrap.md` + `memory.md` are the single source of truth; `CLAUDE.md`, `AGENTS.md`, `CODEX.md`, and `antigravity.md` are thin shims matching `astrolift-app` conventions.
+
 ## October 2026 Cognito sign-in (#496)
 
 The portal discovers local/SSO mode from `auth/config` at runtime. SSO mode

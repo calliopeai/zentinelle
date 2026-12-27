@@ -92,6 +92,18 @@ func usageMaps(body []byte) []map[string]interface{} {
 			objects = parsed
 		}
 	default:
+		if payloads := extractEventStreamPayloads(body); len(payloads) > 0 {
+			for _, payload := range payloads {
+				if !bytes.Contains(payload, []byte("sage")) {
+					continue
+				}
+				var chunk map[string]interface{}
+				if json.Unmarshal(payload, &chunk) == nil {
+					objects = append(objects, chunk)
+				}
+			}
+			break
+		}
 		for _, line := range strings.Split(string(body), "\n") {
 			line = strings.TrimSpace(line)
 			if !strings.HasPrefix(line, "data:") {
@@ -291,6 +303,13 @@ func drainUsageReports(ctx context.Context) bool {
 // when this gateway has one, is what makes Zentinelle record the report as
 // the gateway's (#412): the agent's key alone can post usage too.
 func ReportUsage(cfg *Config, agentKey string, credential string, provider string, model string, usage UsageData, latencyMs int64, requestID string, upstreamStatus int, outcome string) {
+	// Send disjoint uncached input tokens alongside cache token counts so the
+	// backend's canonical normalize_tokens() never double-counts cached tokens.
+	uncachedPrompt := usage.PromptTokens - usage.CacheReadTokens - usage.CacheWriteTokens
+	if uncachedPrompt < 0 {
+		uncachedPrompt = 0
+	}
+
 	event := UsageEvent{
 		AgentID: "", // Zentinelle resolves from the key
 		Events: []EventRow{
@@ -302,9 +321,13 @@ func ReportUsage(cfg *Config, agentKey string, credential string, provider strin
 				Payload: map[string]interface{}{
 					"provider":                    provider,
 					"model":                       model,
-					"prompt_tokens":               usage.PromptTokens,
+					"input_tokens":                uncachedPrompt,
+					"prompt_tokens":               uncachedPrompt,
 					"completion_tokens":           usage.CompletionTokens,
+					"output_tokens":               usage.CompletionTokens,
 					"total_tokens":                usage.PromptTokens + usage.CompletionTokens,
+					"cache_read_tokens":           usage.CacheReadTokens,
+					"cache_write_tokens":          usage.CacheWriteTokens,
 					"cache_read_input_tokens":     usage.CacheReadTokens,
 					"cache_creation_input_tokens": usage.CacheWriteTokens,
 					"usage_reported":              usage.Reported,

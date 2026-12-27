@@ -64,6 +64,12 @@ Note: Deployment operations and provisioner callbacks have moved to:
 """
 from django.urls import path
 
+from zentinelle.api.views.effectiveness import (
+    AgentEffectivenessView,
+    FleetEffectivenessView,
+    FunctionalAssertionView,
+)
+
 from zentinelle.api.views import (AcknowledgeAlertView, AgentControlView,
                                   AgentSummaryView, AlertsListView,
                                   AsyncScanView, AuditChainVerifyView,
@@ -191,6 +197,9 @@ urlpatterns = [
     path('threats/atlas', AtlasControlMapView.as_view(), name='atlas-control-map'),
     path('evidence/controls', ControlEvidenceView.as_view(), name='control-evidence'),
     path('budgets/showback', BudgetShowbackView.as_view(), name='budget-showback'),
+    path('effectiveness', FleetEffectivenessView.as_view(), name='fleet-effectiveness'),
+    path('effectiveness/assert', FunctionalAssertionView.as_view(), name='functional-assertion'),
+    path('agent/<str:agent_id>/effectiveness', AgentEffectivenessView.as_view(), name='agent-effectiveness'),
     path('models/route-canary', ModelRouteCanaryView.as_view(), name='model-route-canary'),
     path('models/route-canary/<uuid:canary_id>/rollback', ModelRouteCanaryRollbackView.as_view(), name='model-route-canary-rollback'),
     path('controls/brocs', BrocsControlMapView.as_view(), name='brocs-control-map'),
