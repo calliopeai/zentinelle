@@ -14,10 +14,10 @@ Signals are derived deterministically from existing tenant-scoped telemetry
   - Efficiency & cost-per-completed-task (tokens, cache hit ratio, USD)
   - Policy friction vs. productivity (blocks + held approvals vs. total actions)
 """
-from collections import Counter, defaultdict
-from datetime import timedelta
 import hashlib
 import json
+from collections import Counter, defaultdict
+from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
 from django.db.models import Sum

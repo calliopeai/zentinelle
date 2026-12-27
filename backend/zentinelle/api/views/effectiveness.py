@@ -18,7 +18,8 @@ from zentinelle.api.auth import (ZentinelleAPIKeyAuthentication,
 from zentinelle.api.permissions import PORTAL_AUTH, PortalAccess
 from zentinelle.auth.mode import is_open_mode
 from zentinelle.models import Event
-from zentinelle.services.effectiveness import compute_effectiveness, evaluate_contract
+from zentinelle.services.effectiveness import (compute_effectiveness,
+                                               evaluate_contract)
 
 
 class _EffectivenessReadAccess(PortalAccess):
