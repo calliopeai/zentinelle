@@ -8,7 +8,7 @@ Only Anthropic and Google need custom request/response handling.
 Usage:
     from zentinelle.services.llm_provider import stream_chat, detect_provider
 
-    async for chunk in stream_chat(messages, model='claude-sonnet-4-20250514'):
+    async for chunk in stream_chat(messages, model=model):
         print(chunk, end='')
 """
 import asyncio
