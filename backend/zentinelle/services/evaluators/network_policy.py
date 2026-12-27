@@ -47,12 +47,19 @@ class NetworkPolicyEvaluator(BasePolicyEvaluator):
         domain = context.get('domain')
         ip = context.get('ip')
 
-        # Extract domain from URL if domain not explicitly provided
+        # Extract domain (or IP literal) from URL if not explicitly provided
         if url and not domain:
             try:
                 parsed = urlparse(url)
                 domain = parsed.hostname
             except Exception:
+                pass
+
+        if domain and not ip:
+            try:
+                ipaddress.ip_address(domain)
+                ip = domain
+            except ValueError:
                 pass
 
         # If no network target is in context, check allow_outbound
