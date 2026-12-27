@@ -64,12 +64,6 @@ Note: Deployment operations and provisioner callbacks have moved to:
 """
 from django.urls import path
 
-from zentinelle.api.views.effectiveness import (
-    AgentEffectivenessView,
-    FleetEffectivenessView,
-    FunctionalAssertionView,
-)
-
 from zentinelle.api.views import (AcknowledgeAlertView, AgentControlView,
                                   AgentSummaryView, AlertsListView,
                                   AsyncScanView, AuditChainVerifyView,
@@ -130,6 +124,9 @@ from zentinelle.api.views.astrolift_reads import (AstroliftAuditView,
 from zentinelle.api.views.atlas import AtlasControlMapView
 from zentinelle.api.views.auth import (AuthConfigView, CSRFTokenView,
                                        LoginView, LogoutView, MeView)
+from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
+                                                FleetEffectivenessView,
+                                                FunctionalAssertionView)
 from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
