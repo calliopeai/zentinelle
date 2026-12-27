@@ -83,24 +83,30 @@ def _check_org_compliance_drift(tenant_id: str) -> List[Dict[str, Any]]:
     """Check a single tenant for compliance drift."""
     from zentinelle.models import ComplianceAssessment, ContentRule, Policy
     from zentinelle.models.compliance import (COMPLIANCE_CAPABILITIES,
-                                              COMPLIANCE_FRAMEWORKS)
+                                              FRAMEWORK_REQUIREMENTS)
 
     issues = []
+
+    # Flatten nested COMPLIANCE_CAPABILITIES (category -> {cap_key: config})
+    flat_caps = {}
+    for _cat, caps in COMPLIANCE_CAPABILITIES.items():
+        if isinstance(caps, dict):
+            flat_caps.update(caps)
 
     # Get tenant's enabled frameworks
     assessments = ComplianceAssessment.objects.filter(
         tenant_id=tenant_id,
-        framework__in=COMPLIANCE_FRAMEWORKS.keys(),
+        framework_id__in=FRAMEWORK_REQUIREMENTS.keys(),
     )
 
     for assessment in assessments:
-        framework_key = assessment.framework
-        framework_config = COMPLIANCE_FRAMEWORKS.get(framework_key, {})
+        framework_key = assessment.framework_id
+        framework_config = FRAMEWORK_REQUIREMENTS.get(framework_key, {})
         required_capabilities = framework_config.get('required_capabilities', [])
 
         # Check each required capability
         for cap_key in required_capabilities:
-            cap_config = COMPLIANCE_CAPABILITIES.get(cap_key, {})
+            cap_config = flat_caps.get(cap_key, {})
             required_policy_types = cap_config.get('policy_types', [])
             required_rule_types = cap_config.get('rule_types', [])
 
@@ -239,13 +245,13 @@ def monitor_violation_rates():
         try:
             # Get current violation count
             current_violations = ContentViolation.objects.filter(
-                tenant_id=tenant_id,
+                scan__tenant_id=tenant_id,
                 created_at__gte=current_window,
             ).count()
 
             # Get previous period for comparison
             previous_violations = ContentViolation.objects.filter(
-                tenant_id=tenant_id,
+                scan__tenant_id=tenant_id,
                 created_at__gte=previous_window_start,
                 created_at__lt=previous_window_end,
             ).count()
@@ -291,14 +297,14 @@ def monitor_violation_rates():
 
             # Check for repeated violations from same user
             repeat_offenders = ContentViolation.objects.filter(
-                tenant_id=tenant_id,
+                scan__tenant_id=tenant_id,
                 created_at__gte=current_window,
-            ).values('user_identifier').annotate(
+            ).values('scan__user_identifier').annotate(
                 count=Count('id')
             ).filter(count__gte=5)
 
             for offender in repeat_offenders:
-                user_id = offender['user_identifier']
+                user_id = offender['scan__user_identifier']
                 if not user_id:
                     continue
 
@@ -397,7 +403,7 @@ def check_policy_health():
             orphaned = Policy.objects.filter(
                 tenant_id=tenant_id,
                 scope_type=Policy.ScopeType.DEPLOYMENT,
-                scope_deployment__isnull=True,
+                scope_deployment_id_ext='',
                 enabled=True,
             )
             for policy in orphaned:
@@ -487,27 +493,34 @@ def detect_usage_anomalies():
                 created_at__gte=current_hour,
             )
             current_count = current_interactions.count()
-            sum(
+            current_cost = sum(
                 float(i.estimated_cost_usd or 0)
                 for i in current_interactions
             )
 
-            # Get baseline (average over past week, same hour of day)
+            # Get baseline (average over past week)
             baseline_interactions = InteractionLog.objects.filter(
                 tenant_id=tenant_id,
                 created_at__gte=baseline_start,
                 created_at__lt=baseline_end,
             )
             baseline_count = baseline_interactions.count()
+            baseline_cost = sum(
+                float(i.estimated_cost_usd or 0)
+                for i in baseline_interactions
+            )
             baseline_hours = (baseline_end - baseline_start).total_seconds() / 3600
 
             if baseline_hours > 0:
                 avg_hourly_count = baseline_count / baseline_hours
+                avg_hourly_cost = baseline_cost / baseline_hours
             else:
                 avg_hourly_count = 0
+                avg_hourly_cost = 0
 
-            # Detect anomalies
-            if avg_hourly_count > 0 and current_count > avg_hourly_count * 3:
+            # Detect anomalies (3x request spike or 3x cost spike >= $1)
+            cost_spike = avg_hourly_cost > 0 and current_cost >= 1.0 and current_cost > avg_hourly_cost * 3
+            if (avg_hourly_count > 0 and current_count > avg_hourly_count * 3) or cost_spike:
                 # 3x spike in requests
                 results['anomalies_detected'] += 1
 

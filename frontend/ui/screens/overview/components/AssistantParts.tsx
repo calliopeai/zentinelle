@@ -211,7 +211,17 @@ export function ApprovalCard({ interrupt, resolve }: InterruptRendererProps) {
   const asked = interrupt.metadata as unknown as ApprovalRequest;
   const preview = asked?.preview || interrupt.message || "";
   const [running, setRunning] = React.useState(false);
+  const inFlightRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const approve = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setRunning(true);
     const outcome = await execute({ ...asked, token: interrupt.id }).catch(
       () => ({
@@ -219,7 +229,15 @@ export function ApprovalCard({ interrupt, resolve }: InterruptRendererProps) {
         error: t("action.executeFailed"),
       }),
     );
+    if (mountedRef.current) {
+      setRunning(false);
+    }
     resolve(outcome);
+  };
+  const reject = () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    resolve({ status: "rejected" });
   };
   return (
     <ActionFrame preview={preview} status={running ? "approved" : "pending"}>
@@ -231,7 +249,7 @@ export function ApprovalCard({ interrupt, resolve }: InterruptRendererProps) {
           <Button
             size="xs"
             variant="ghost"
-            onClick={() => resolve({ status: "rejected" })}
+            onClick={reject}
           >
             {t("action.reject")}
           </Button>
