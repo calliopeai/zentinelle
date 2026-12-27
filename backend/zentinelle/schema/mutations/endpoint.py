@@ -305,10 +305,16 @@ def regenerate_endpoint_api_key(info: strawberry.types.Info, endpoint_id: strawb
 
     try:
         endpoint = _endpoint_for_caller(info, endpoint_id)
+        if endpoint.status in (AgentEndpoint.Status.TERMINATED, AgentEndpoint.Status.SUSPENDED):
+            return RegenerateEndpointApiKeyPayload(
+                success=False,
+                error=f"Cannot regenerate API key for {endpoint.status} endpoint",
+            )
 
         raw_key, key_hash, key_prefix = AgentEndpoint.generate_api_key()
         endpoint.api_key_hash = key_hash
         endpoint.api_key_prefix = key_prefix
+        endpoint.api_key_expires_at = None
         endpoint.save()
 
         return RegenerateEndpointApiKeyPayload(success=True, api_key=raw_key)
@@ -326,6 +332,12 @@ def update_endpoint_status(info: strawberry.types.Info, endpoint_id: strawberry.
 
         if status not in [s.value for s in AgentEndpoint.Status]:
             return UpdateEndpointStatusPayload(success=False, error=f"Invalid status: {status}")
+
+        if endpoint.status == AgentEndpoint.Status.TERMINATED and status != AgentEndpoint.Status.TERMINATED:
+            return UpdateEndpointStatusPayload(
+                success=False,
+                error="Terminated endpoints cannot transition to another status",
+            )
 
         endpoint.status = status
         # An administrator set the status, which supersedes an Astrolift
