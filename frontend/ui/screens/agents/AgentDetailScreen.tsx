@@ -30,6 +30,7 @@ export const AGENT_TABS = [
   { key: "activity" },
   { key: "interactions" },
   { key: "usage" },
+  { key: "effectiveness" },
   { key: "compliance" },
   { key: "controls", requires: "admin" },
   { key: "policies" },
