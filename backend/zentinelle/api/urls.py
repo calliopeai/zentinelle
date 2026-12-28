@@ -128,12 +128,15 @@ from zentinelle.api.views.delegation import DelegationIssueView
 from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
                                                 FleetEffectivenessView,
                                                 FunctionalAssertionView)
+from zentinelle.api.views.focus_export import FocusExportView
 from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
                                                     LLMProviderKeysView)
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.otlp import OtlpTracesView
+from zentinelle.api.views.pseudonymize import (PseudonymizeRestoreView,
+                                               PseudonymizeView)
 from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsChangesView, RuntimeSettingsChangeTransitionView,
     RuntimeSettingsRollbackView, RuntimeSettingsView)
@@ -196,6 +199,7 @@ urlpatterns = [
     path('threats/atlas', AtlasControlMapView.as_view(), name='atlas-control-map'),
     path('evidence/controls', ControlEvidenceView.as_view(), name='control-evidence'),
     path('budgets/showback', BudgetShowbackView.as_view(), name='budget-showback'),
+    path('finops/focus', FocusExportView.as_view(), name='finops-focus-export'),
     path('effectiveness', FleetEffectivenessView.as_view(), name='fleet-effectiveness'),
     path('effectiveness/assert', FunctionalAssertionView.as_view(), name='functional-assertion'),
     path('agent/<str:agent_id>/effectiveness', AgentEffectivenessView.as_view(), name='agent-effectiveness'),
@@ -226,6 +230,8 @@ urlpatterns = [
     path('astrolift/agents/<str:agent_id>/approvals/<uuid:request_id>/decision', AstroliftAgentApprovalView.as_view(), name='astrolift-agent-approval'),
     path('heartbeat', HeartbeatView.as_view(), name='heartbeat'),
     path('evaluate', EvaluateView.as_view(), name='evaluate'),
+    path('pseudonymize', PseudonymizeView.as_view(), name='pseudonymize'),
+    path('pseudonymize/restore', PseudonymizeRestoreView.as_view(), name='pseudonymize-restore'),
     path('delegation/issue', DelegationIssueView.as_view(), name='delegation-issue'),
     # The Go gateway reads the agent's tenant's stored provider key (#380).
     path('gateway/provider-key', GatewayProviderKeyView.as_view(), name='gateway-provider-key'),
