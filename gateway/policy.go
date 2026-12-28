@@ -142,7 +142,7 @@ func policyFallback(cfg *Config, reason string) PolicyResult {
 // filter exists to stop something leaving, so on a fail-closed deployment a
 // filter that cannot be reached withholds the response rather than releasing
 // it unexamined.
-func CheckOutputPolicy(ctx context.Context, cfg *Config, agentKey string, provider string, model string, output string) PolicyResult {
+func CheckOutputPolicy(ctx context.Context, cfg *Config, agentKey string, provider string, model string, output string, requestID ...string) PolicyResult {
 	reqBody := PolicyRequest{
 		AgentID: "",
 		Action:  "llm:response",
@@ -153,6 +153,9 @@ func CheckOutputPolicy(ctx context.Context, cfg *Config, agentKey string, provid
 	}
 	if model != "" {
 		reqBody.Context["model"] = model
+	}
+	if len(requestID) > 0 && requestID[0] != "" {
+		reqBody.Context["request_id"] = requestID[0]
 	}
 
 	bodyBytes, err := json.Marshal(reqBody)
@@ -185,7 +188,11 @@ func CheckOutputPolicy(ctx context.Context, cfg *Config, agentKey string, provid
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return policyFallback(cfg, fmt.Sprintf("output policy check returned status %d", resp.StatusCode))
+		result := policyFallback(cfg, fmt.Sprintf("output policy check returned status %d", resp.StatusCode))
+		if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError {
+			result.outcome = policyRefused
+		}
+		return result
 	}
 
 	var result PolicyResult
@@ -193,6 +200,7 @@ func CheckOutputPolicy(ctx context.Context, cfg *Config, agentKey string, provid
 		return policyFallback(cfg, fmt.Sprintf("failed to parse output policy response: %v", err))
 	}
 
+	result.outcome = policyDecided
 	return result
 }
 
