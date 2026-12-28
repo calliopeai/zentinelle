@@ -23,6 +23,7 @@ import {
   ClipboardListIcon,
   FileCheckIcon,
   FileTextIcon,
+  GitBranchIcon,
   HistoryIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
@@ -145,6 +146,12 @@ export const ZENTINELLE_NAV: NavModel = [
             label: "Events",
             href: "/events",
             icon: ActivityIcon,
+          },
+          {
+            key: "traces",
+            label: "Traces",
+            href: "/traces",
+            icon: GitBranchIcon,
           },
           {
             key: "audit-log",
