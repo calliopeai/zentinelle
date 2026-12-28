@@ -3,11 +3,14 @@ import {
   ErrorState,
   PageFrame,
   Section,
+  Stat,
+  StatGrid,
   useUI,
 } from "@calliopelabs/ui";
 import { SparklesIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
+import { formatCount } from "../../shared/figures";
 import { NeedsAttention } from "./NeedsAttention";
 import { OnboardingCard } from "./OnboardingCard";
 import { OverviewKpis } from "./OverviewKpis";
@@ -48,6 +51,7 @@ export function OverviewScreen({
 }: OverviewScreenProps) {
   const { Link } = useUI();
   const t = useTranslations("overview.screen");
+  const locale = useLocale();
   const assistant = (
     <Button asChild variant="outline" size="sm">
       <Link href="/assistant">
@@ -77,6 +81,96 @@ export function OverviewScreen({
             loading={pending}
           />
         </Section>
+        {!pending && data.effectiveness && (
+          <Section
+            title={t("fleetEffectiveness")}
+            action={
+              <Link
+                href="/agents"
+                className="text-muted-foreground hover:text-foreground text-sm underline-offset-2 hover:underline"
+              >
+                {t("viewAgents")}
+              </Link>
+            }
+          >
+            <StatGrid>
+              <Stat
+                label={t("effectiveness.scoreLabel")}
+                value={
+                  data.effectiveness.score !== null
+                    ? t("effectiveness.scoreOutOf", {
+                        score: data.effectiveness.score.toFixed(1),
+                      })
+                    : t("effectiveness.scoreUnavailable")
+                }
+                hint={t(`effectiveness.statuses.${data.effectiveness.status}`)}
+                href="/agents"
+                tone={data.effectiveness.tone}
+              />
+              <Stat
+                label={t("effectiveness.completionLabel")}
+                value={
+                  data.effectiveness.completionRatePct !== null
+                    ? `${data.effectiveness.completionRatePct}%`
+                    : null
+                }
+                hint={
+                  data.effectiveness.tasksTotal > 0
+                    ? t("effectiveness.completionDetail", {
+                        completed: data.effectiveness.tasksCompleted,
+                        total: data.effectiveness.tasksTotal,
+                      })
+                    : t("effectiveness.noTasks")
+                }
+                href="/agents"
+                tone={
+                  data.effectiveness.completionRatePct === null
+                    ? undefined
+                    : data.effectiveness.completionRatePct >= 80
+                      ? "ok"
+                      : "warn"
+                }
+              />
+              <Stat
+                label={t("effectiveness.thrashingLabel")}
+                value={formatCount(
+                  data.effectiveness.thrashingSessions,
+                  locale,
+                )}
+                hint={
+                  data.effectiveness.thrashingSessions > 0
+                    ? t("effectiveness.thrashingWarning", {
+                        count: data.effectiveness.thrashingSessions,
+                      })
+                    : t("effectiveness.thrashingClear")
+                }
+                href="/agents"
+                tone={data.effectiveness.thrashingSessions > 0 ? "warn" : "ok"}
+              />
+              <Stat
+                label={t("effectiveness.approvalsLabel")}
+                value={
+                  data.pendingApprovals === null
+                    ? null
+                    : formatCount(data.pendingApprovals, locale)
+                }
+                hint={
+                  data.pendingApprovals && data.pendingApprovals > 0
+                    ? t("effectiveness.approvalsWaiting", {
+                        count: data.pendingApprovals,
+                      })
+                    : t("effectiveness.approvalsClear")
+                }
+                href="/agents/approvals"
+                tone={
+                  data.pendingApprovals && data.pendingApprovals > 0
+                    ? "warn"
+                    : "ok"
+                }
+              />
+            </StatGrid>
+          </Section>
+        )}
         <div className="grid gap-8 lg:grid-cols-2">
           <Section title={t("needsAttention")}>
             <NeedsAttention

@@ -8,6 +8,8 @@ import {
 } from "../../storybook/fixtures/dashboard";
 import {
   OVERVIEW_NOW,
+  degradedFleetEffectiveness,
+  fleetEffectiveness,
   longDashboardStats,
   openAlerts,
   quietRiskStats,
@@ -148,4 +150,45 @@ export const LongData = screen({
 export const Narrow: Story = {
   ...screen({}),
   globals: { viewport: { value: "narrow", isRotated: false } },
+};
+
+/** 3-pillar command center with healthy fleet effectiveness and pending approvals. */
+export const WithEffectiveness: Story = {
+  ...screen({
+    input: {
+      ...FULL,
+      effectiveness: fleetEffectiveness,
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(within(canvasElement).getByRole("main"));
+    await expect(
+      canvas.getByRole("heading", { name: "Fleet effectiveness" }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("91.4 / 100")).toBeInTheDocument();
+    await expect(canvas.getByText("93%")).toBeInTheDocument();
+    await expect(
+      canvas.getByText("No tool loops detected"),
+    ).toBeInTheDocument();
+  },
+};
+
+/** Degraded fleet with thrashing sessions surfaced in both the scorecard and Needs attention. */
+export const DegradedEffectiveness: Story = {
+  ...screen({
+    input: {
+      ...FULL,
+      effectiveness: degradedFleetEffectiveness,
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(within(canvasElement).getByRole("main"));
+    await expect(canvas.getByText("62.5 / 100")).toBeInTheDocument();
+    await expect(
+      canvas.getByText("2 sessions with repeated tool loops"),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: "2 thrashing sessions detected" }),
+    ).toHaveAttribute("href", "/agents");
+  },
 };

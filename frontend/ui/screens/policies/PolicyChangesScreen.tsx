@@ -307,9 +307,7 @@ export function PolicyChangesScreen({
         confirmLabel={confirming?.label}
         destructive
         onConfirm={() =>
-          confirming
-            ? onTransition(confirming.change, confirming.to)
-            : undefined
+          confirming ? run(confirming.change, confirming.to) : undefined
         }
       />
     </PageFrame>

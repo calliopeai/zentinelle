@@ -37,7 +37,13 @@ export interface Kpi {
 }
 
 export type AttentionKind =
-  "approvals" | "alerts" | "incidents" | "changes" | "agents" | "risks";
+  | "approvals"
+  | "alerts"
+  | "incidents"
+  | "changes"
+  | "agents"
+  | "risks"
+  | "thrashing";
 
 export interface AttentionItem {
   /** Also names its title: `overview.attention.<kind>.title`, by `count`. */
@@ -67,12 +73,44 @@ export interface ActivityEntry {
   timestamp: string | null;
 }
 
+export type FleetEffectivenessStatus =
+  "effective" | "degraded" | "ineffective" | "insufficient_data";
+
+/** Subset of `GET /api/zentinelle/v1/effectiveness?window_hours=24` used on Overview. */
+export interface FleetEffectivenessSummary {
+  effectiveness_score: number | null;
+  status: FleetEffectivenessStatus;
+  tasks: {
+    total: number;
+    completed: number;
+    completion_rate: number | null;
+  };
+  tools: {
+    thrashing_sessions: number;
+  };
+}
+
+export interface FleetEffectivenessView {
+  score: number | null;
+  status: FleetEffectivenessStatus;
+  /** 0-100 percentage, or null when no tasks were evaluated. */
+  completionRatePct: number | null;
+  tasksCompleted: number;
+  tasksTotal: number;
+  thrashingSessions: number;
+  tone: StatusTone;
+}
+
 export interface OverviewData {
   kpis: Kpi[];
   attention: AttentionItem[];
   /** `null`: nothing left to set up, or the checklist was dismissed. */
   onboarding: OnboardingStep[] | null;
   activity: ActivityEntry[];
+  /** `null` when the fleet effectiveness endpoint was not queried or failed. */
+  effectiveness: FleetEffectivenessView | null;
+  /** `null` when pending approvals were not queried or failed. */
+  pendingApprovals: number | null;
 }
 
 export interface OverviewInput {
@@ -82,6 +120,7 @@ export interface OverviewInput {
   openAlerts: readonly ComplianceAlertData[];
   pendingApprovals?: number | null;
   stagedChanges?: number | null;
+  effectiveness?: FleetEffectivenessSummary | null;
 }
 
 /** The checklist keys the backend may send; unknown keys are humanized. */
@@ -127,12 +166,36 @@ function trendDetail(trend: number): Copy {
   };
 }
 
+const EFFECTIVENESS_TONE: Record<FleetEffectivenessStatus, StatusTone> = {
+  effective: "ok",
+  degraded: "warn",
+  ineffective: "error",
+  insufficient_data: "muted",
+};
+
+function effectivenessFor(
+  summary: FleetEffectivenessSummary | null | undefined,
+): FleetEffectivenessView | null {
+  if (!summary) return null;
+  const rate = summary.tasks.completion_rate;
+  return {
+    score: summary.effectiveness_score,
+    status: summary.status,
+    completionRatePct: rate === null ? null : Math.round(rate * 100),
+    tasksCompleted: summary.tasks.completed,
+    tasksTotal: summary.tasks.total,
+    thrashingSessions: summary.tools.thrashing_sessions,
+    tone: EFFECTIVENESS_TONE[summary.status] ?? "muted",
+  };
+}
+
 export function toOverview({
   stats,
   riskStats,
   openAlerts,
   pendingApprovals,
   stagedChanges,
+  effectiveness,
 }: OverviewInput): OverviewData {
   const agents = stats?.agents;
   const policies = stats?.policies;
@@ -262,6 +325,15 @@ export function toOverview({
           tone: "warn",
         }
       : null,
+    effectiveness && effectiveness.tools.thrashing_sessions > 0
+      ? {
+          kind: "thrashing",
+          count: effectiveness.tools.thrashing_sessions,
+          description: { key: "thrashing.description" },
+          href: "/agents",
+          tone: "warn",
+        }
+      : null,
   ];
 
   return {
@@ -274,6 +346,8 @@ export function toOverview({
       actor: a.actor,
       timestamp: a.timestamp,
     })),
+    effectiveness: effectivenessFor(effectiveness),
+    pendingApprovals: pendingApprovals ?? null,
   };
 }
 

@@ -585,7 +585,29 @@
       "needsAttention": "Needs attention",
       "getStarted": "Get started",
       "recentActivity": "Recent activity",
-      "auditLog": "Audit log"
+      "auditLog": "Audit log",
+      "fleetEffectiveness": "Fleet effectiveness",
+      "viewAgents": "View agents",
+      "effectiveness": {
+        "scoreLabel": "Effectiveness score",
+        "scoreOutOf": "{score} / 100",
+        "scoreUnavailable": "No data yet",
+        "completionLabel": "Task completion (24h)",
+        "completionDetail": "{completed} of {total} tasks completed",
+        "noTasks": "No tasks evaluated in the last 24h",
+        "thrashingLabel": "Thrashing sessions",
+        "thrashingWarning": "{count, plural, one {# session with repeated tool loops} other {# sessions with repeated tool loops}}",
+        "thrashingClear": "No tool loops detected",
+        "approvalsLabel": "Pending approvals",
+        "approvalsWaiting": "{count, plural, one {# action awaiting decision} other {# actions awaiting decision}}",
+        "approvalsClear": "No actions waiting",
+        "statuses": {
+          "effective": "Effective",
+          "degraded": "Degraded",
+          "ineffective": "Ineffective",
+          "insufficient_data": "Insufficient data"
+        }
+      }
     },
     "kpis": {
       "unavailable": "Not available",
@@ -651,6 +673,10 @@
       "risks": {
         "title": "{count, plural, one {# critical risk} other {# critical risks}}",
         "description": "In the risk register"
+      },
+      "thrashing": {
+        "title": "{count, plural, one {# thrashing session detected} other {# thrashing sessions detected}}",
+        "description": "Agents stuck in repeated identical tool-call loops"
       }
     },
     "onboarding": {
@@ -2950,6 +2976,11 @@
       "allCurrent": "All current",
       "refresh": "Refresh",
       "budgetPolicies": "Budget policies",
+      "newBudgetPolicy": "New budget policy",
+      "spendShare": "Spend share",
+      "reconciliationHealth": "Reconciliation coverage",
+      "reconciledSummary": "{percent}% reconciled ({reconciled} of {total} requests)",
+      "providerVariance": "Provider reported {percent}% of committed",
       "spendBy": "Spend by {group}"
     },
     "compareModelsScreen": {

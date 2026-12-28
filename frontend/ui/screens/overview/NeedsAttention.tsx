@@ -3,6 +3,7 @@ import {
   BotIcon,
   ClipboardListIcon,
   GitPullRequestArrowIcon,
+  RepeatIcon,
   ShieldAlertIcon,
   SirenIcon,
   TriangleAlertIcon,
@@ -19,6 +20,7 @@ const ICONS: Record<AttentionKind, React.ComponentType> = {
   changes: GitPullRequestArrowIcon,
   agents: BotIcon,
   risks: ShieldAlertIcon,
+  thrashing: RepeatIcon,
 };
 
 export interface NeedsAttentionProps {

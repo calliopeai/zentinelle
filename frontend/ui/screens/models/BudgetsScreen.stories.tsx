@@ -40,6 +40,12 @@ export const Full: Story = {
     await expect(
       canvas.getByRole("link", { name: "Budget policies" }),
     ).toHaveAttribute("href", "/policies?type=budget_limit");
+    await expect(
+      canvas.getByRole("link", { name: "New budget policy" }),
+    ).toHaveAttribute("href", "/policies/create?type=budget_limit");
+    await expect(
+      canvas.getByRole("progressbar", { name: "Reconciliation coverage" }),
+    ).toBeInTheDocument();
     await expect(canvas.getByText("anomaly")).toBeInTheDocument();
     await expect(canvas.getByText("Unassigned")).toBeInTheDocument();
   },
@@ -66,6 +72,12 @@ export const Viewer: Story = {
       <BudgetsScreen {...args} />
     </ShellStory>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.queryByRole("link", { name: "New budget policy" }),
+    ).not.toBeInTheDocument();
+  },
 };
 
 export const LongStrings: Story = { args: { report: longShowback } };

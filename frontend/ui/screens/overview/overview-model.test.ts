@@ -8,6 +8,8 @@ import {
   emptyDashboardStats,
 } from "../../storybook/fixtures/dashboard";
 import {
+  degradedFleetEffectiveness,
+  fleetEffectiveness,
   openAlerts,
   quietRiskStats,
   riskStats,
@@ -131,6 +133,49 @@ describe("toOverview", () => {
     });
     expect(overview.kpis[0].value).toBe(0);
     expect(overview.activity).toEqual([]);
+    expect(overview.effectiveness).toBeNull();
+    expect(overview.pendingApprovals).toBeNull();
+  });
+
+  it("maps fleet effectiveness and surfaces thrashing sessions in attention", () => {
+    const healthy = toOverview({
+      stats: dashboardStats.dashboardStats,
+      riskStats: quietRiskStats.riskStats,
+      openAlerts: [],
+      pendingApprovals: 3,
+      effectiveness: fleetEffectiveness,
+    });
+    expect(healthy.effectiveness).toMatchObject({
+      score: 91.4,
+      status: "effective",
+      completionRatePct: 93,
+      thrashingSessions: 0,
+      tone: "ok",
+    });
+    expect(healthy.pendingApprovals).toBe(3);
+    expect(healthy.attention.map((a) => a.kind)).toEqual([
+      "approvals",
+      "agents",
+    ]);
+
+    const degraded = toOverview({
+      stats: dashboardStats.dashboardStats,
+      riskStats: quietRiskStats.riskStats,
+      openAlerts: [],
+      effectiveness: degradedFleetEffectiveness,
+    });
+    expect(degraded.effectiveness?.tone).toBe("warn");
+    expect(degraded.attention.map((a) => a.kind)).toEqual([
+      "agents",
+      "thrashing",
+    ]);
+    const thrashing = degraded.attention.find((a) => a.kind === "thrashing")!;
+    expect(
+      translator("overview.attention")({
+        key: "thrashing.title",
+        values: { count: thrashing.count },
+      }),
+    ).toBe("2 thrashing sessions detected");
   });
 });
 
