@@ -183,7 +183,7 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 		usage.CacheReadTokens = jsonInt(usageMap, "cache_read_input_tokens")
 		usage.PromptTokens = jsonInt(usageMap, "input_tokens") + usage.CacheWriteTokens + usage.CacheReadTokens
 		usage.CompletionTokens = jsonInt(usageMap, "output_tokens")
-	case "openai", "openrouter":
+	case "openai", "openrouter", "azure_openai", "vllm", "ollama", "openai_compatible":
 		usage.PromptTokens = jsonInt(usageMap, "prompt_tokens")
 		usage.CompletionTokens = jsonInt(usageMap, "completion_tokens")
 		// The Responses API names the same two counts `input_tokens` and

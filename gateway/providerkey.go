@@ -101,6 +101,10 @@ func (g *Gateway) resolveProviderKey(ctx context.Context, agentKey, provider str
 		}
 	}
 
+	if p, ok := providers[provider]; ok && p.OptionalAuth {
+		return "", "none", nil
+	}
+
 	return "", "", &providerKeyError{
 		status: http.StatusServiceUnavailable,
 		code:   "no_api_key",

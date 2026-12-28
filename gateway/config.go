@@ -27,6 +27,11 @@ type Config struct {
 	// no key stored in Zentinelle (#380).
 	ProviderAPIKeys map[string]string
 
+	// ProviderBaseURLs overrides upstream base URLs per provider name, loaded
+	// from provider-specific environment variables (VLLM_BASE_URL,
+	// OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, AZURE_OPENAI_ENDPOINT).
+	ProviderBaseURLs map[string]string
+
 	// AllowEnvProviderKeys lets ProviderAPIKeys serve a request whose tenant
 	// has no stored key. Single-tenant only: an env key is one account's key,
 	// and every tenant without a stored key would be served on it.
@@ -208,6 +213,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	providerKeys := loadProviderKeys(os.Environ())
+	providerBaseURLs := loadProviderBaseURLs()
 
 	// A gateway with nowhere to get a provider key would start cleanly and
 	// then refuse every request, which is the failure that looks like health.
@@ -221,6 +227,7 @@ func LoadConfig() (*Config, error) {
 		Port:                  port,
 		ZentinelleURL:         zentinelleURL,
 		ProviderAPIKeys:       providerKeys,
+		ProviderBaseURLs:      providerBaseURLs,
 		AllowEnvProviderKeys:  allowEnvKeys,
 		GatewayCredential:     gatewayCredential,
 		GatewayCredentialFile: gatewayCredentialFile,
@@ -268,6 +275,7 @@ func loadProviderKeys(environ []string) map[string]string {
 		{"ANTHROPIC_API_KEY", "anthropic"},
 		{"GOOGLE_API_KEY", "google"},
 		{"OPENROUTER_API_KEY", "openrouter"},
+		{"AZURE_OPENAI_API_KEY", "azure_openai"},
 		{"AWS_BEARER_TOKEN_BEDROCK", "bedrock"},
 	} {
 		if v := os.Getenv(legacy.env); v != "" {
@@ -321,6 +329,32 @@ func (c *Config) ProviderKeys() []string {
 	}
 	sort.Strings(configured)
 	return configured
+}
+
+// loadProviderBaseURLs reads configurable upstream base URLs for self-hosted
+// and deployment-specific providers (vLLM, Ollama, OpenAI-compatible, Azure OpenAI).
+func loadProviderBaseURLs() map[string]string {
+	urls := map[string]string{}
+	for _, spec := range []struct{ env, provider string }{
+		{"VLLM_BASE_URL", "vllm"},
+		{"OLLAMA_BASE_URL", "ollama"},
+		{"OPENAI_COMPATIBLE_BASE_URL", "openai_compatible"},
+		{"AZURE_OPENAI_ENDPOINT", "azure_openai"},
+	} {
+		if v := strings.TrimRight(strings.TrimSpace(os.Getenv(spec.env)), "/"); v != "" {
+			urls[spec.provider] = v
+		}
+	}
+	return urls
+}
+
+// BaseURLForProvider returns the configured base URL override for the given
+// provider, or empty string when none is configured.
+func (c *Config) BaseURLForProvider(provider string) string {
+	if c == nil || c.ProviderBaseURLs == nil {
+		return ""
+	}
+	return c.ProviderBaseURLs[provider]
 }
 
 // KeyForProvider returns the API key for the given provider, or empty string.

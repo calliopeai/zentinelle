@@ -152,7 +152,7 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// (models/cheap/../expensive) while the provider, normalising it, serves
 	// another, so the path is resolved here, before the route check, and the
 	// resolved one is forwarded.
-	if provider.Name == "google" || provider.Name == "bedrock" {
+	if provider.Name == "google" || provider.Name == "bedrock" || provider.Name == "azure_openai" {
 		upstreamPath = path.Clean(upstreamPath)
 	}
 	if !IsInferenceRoute(provider, r.Method, upstreamPath) {
@@ -252,6 +252,11 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 
 	// 7. Build upstream URL
 	upstreamBaseURL := provider.BaseURL
+	if upstreamOverride == "" {
+		if configured := strings.TrimRight(strings.TrimSpace(g.cfg.BaseURLForProvider(provider.Name)), "/"); configured != "" {
+			upstreamBaseURL = configured
+		}
+	}
 	var bedrockCreds bedrockCredentials
 	var bedrockRegion string
 	if provider.Name == "bedrock" {
@@ -273,6 +278,15 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		upstreamBaseURL = bedrockUpstreamBaseURL(provider, bedrockRegion)
+	}
+	if upstreamBaseURL == "" {
+		logJSON("error", "provider base URL not configured", map[string]interface{}{
+			"request_id": requestID,
+			"provider":   provider.Name,
+		})
+		writeJSONError(w, http.StatusServiceUnavailable, "provider_not_configured",
+			fmt.Sprintf("no upstream endpoint configured for provider %s", provider.Name))
+		return
 	}
 	wirePath := upstreamPath
 	if provider.Name == "bedrock" {
@@ -333,7 +347,7 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusInternalServerError, "upstream_auth_error", "failed to authenticate Bedrock request")
 			return
 		}
-	} else {
+	} else if apiKey != "" {
 		upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
 	}
 
@@ -413,7 +427,10 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 			output = extractStreamText(upstreamResp.Header.Get("Content-Type"), inspected)
 		}
 
-		outcome := CheckOutputPolicy(r.Context(), g.cfg, agentKey, provider.Name, model, output)
+		outputPolicyStart := time.Now()
+		outcome := CheckOutputPolicy(r.Context(), g.cfg, agentKey, provider.Name, model, output, requestID)
+		metricPolicyCheckDuration.observe("", time.Since(outputPolicyStart).Seconds())
+		g.stats.policyChecked(r.Context(), agentKey, outcome)
 		if !outcome.Allowed {
 			logJSON("warn", "response withheld by output filter", map[string]interface{}{
 				"request_id": requestID,
@@ -510,6 +527,17 @@ func extractModel(body []byte, providerName string, upstreamPath string) string 
 			}
 			if unescaped, err := url.PathUnescape(rest); err == nil && unescaped != "" {
 				return unescaped
+			}
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+
+	if providerName == "azure_openai" {
+		if _, rest, ok := strings.Cut(upstreamPath, "/openai/deployments/"); ok {
+			if end := strings.Index(rest, "/"); end >= 0 {
+				rest = rest[:end]
 			}
 			if rest != "" {
 				return rest

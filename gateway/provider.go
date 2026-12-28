@@ -13,6 +13,10 @@ type Provider struct {
 	BaseURL    string
 	AuthHeader string
 	AuthPrefix string
+	// OptionalAuth allows local/self-hosted providers (e.g., vLLM, Ollama,
+	// openai_compatible) to run without an API key when none is configured.
+	// When a key is configured, AuthHeader/AuthPrefix is still injected.
+	OptionalAuth bool
 }
 
 var providers = map[string]Provider{
@@ -45,6 +49,33 @@ var providers = map[string]Provider{
 		BaseURL:    bedrockDefaultBaseURL,
 		AuthHeader: "Authorization",
 		AuthPrefix: "Bearer ",
+	},
+	"azure_openai": {
+		Name:       "azure_openai",
+		BaseURL:    "",
+		AuthHeader: "api-key",
+		AuthPrefix: "",
+	},
+	"vllm": {
+		Name:         "vllm",
+		BaseURL:      "http://localhost:8000",
+		AuthHeader:   "Authorization",
+		AuthPrefix:   "Bearer ",
+		OptionalAuth: true,
+	},
+	"ollama": {
+		Name:         "ollama",
+		BaseURL:      "http://localhost:11434",
+		AuthHeader:   "Authorization",
+		AuthPrefix:   "Bearer ",
+		OptionalAuth: true,
+	},
+	"openai_compatible": {
+		Name:         "openai_compatible",
+		BaseURL:      "",
+		AuthHeader:   "Authorization",
+		AuthPrefix:   "Bearer ",
+		OptionalAuth: true,
 	},
 }
 
@@ -93,8 +124,8 @@ func DetectProvider(path string) (Provider, string, bool) {
 		provName := canonicalProviderName(rest[:slashIdx])
 		remaining := rest[slashIdx:]
 		if p, ok := providers[provName]; ok {
-			// For OpenAI/OpenRouter explicit routing, prefix /v1 if not already present
-			if (provName == "openai" || provName == "openrouter") && !strings.HasPrefix(remaining, "/v1") {
+			// For OpenAI-compatible explicit routing, prefix /v1 if not already present
+			if (provName == "openai" || provName == "openrouter" || provName == "vllm" || provName == "ollama" || provName == "openai_compatible") && !strings.HasPrefix(remaining, "/v1") {
 				remaining = "/v1" + remaining
 			}
 			return p, remaining, true
@@ -104,6 +135,9 @@ func DetectProvider(path string) (Provider, string, bool) {
 
 	// Auto-detect from path
 	switch {
+	case strings.HasPrefix(path, "/openai/deployments/"):
+		return providers["azure_openai"], path, true
+
 	case strings.HasPrefix(path, "/v1/messages"):
 		return providers["anthropic"], path, true
 
@@ -128,8 +162,12 @@ var inferenceRoutes = map[string]*regexp.Regexp{
 	"anthropic": regexp.MustCompile(`^/v1/(messages|messages/count_tokens|complete)$`),
 	"google": regexp.MustCompile(`^/v1(beta)?/models/[A-Za-z0-9._-]+:` +
 		`(generateContent|streamGenerateContent|countTokens|embedContent|batchEmbedContents)$`),
-	"openrouter": regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings)$`),
-	"bedrock":    regexp.MustCompile(`^/model/[A-Za-z0-9._:%-]+/(converse|converse-stream)$`),
+	"openrouter":        regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings)$`),
+	"bedrock":           regexp.MustCompile(`^/model/[A-Za-z0-9._:%-]+/(converse|converse-stream)$`),
+	"azure_openai":      regexp.MustCompile(`^/openai/deployments/[A-Za-z0-9._-]+/(chat/completions|completions|embeddings)$`),
+	"vllm":              regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+	"ollama":            regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+	"openai_compatible": regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
 }
 
 func canonicalProviderName(name string) string {
@@ -175,6 +213,7 @@ var hopByHopHeaders = map[string]bool{
 var clientCredentialHeaders = map[string]bool{
 	"authorization":        true,
 	"x-api-key":            true,
+	"api-key":              true,
 	"x-goog-api-key":       true,
 	"x-amz-security-token": true,
 	"x-amz-date":           true,
