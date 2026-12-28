@@ -246,11 +246,7 @@ export function ApprovalCard({ interrupt, resolve }: InterruptRendererProps) {
           <Button size="xs" onClick={() => void approve()}>
             {t("action.approve")}
           </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={reject}
-          >
+          <Button size="xs" variant="ghost" onClick={reject}>
             {t("action.reject")}
           </Button>
         </div>
