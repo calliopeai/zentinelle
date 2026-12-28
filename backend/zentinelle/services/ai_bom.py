@@ -33,6 +33,17 @@ def _deterministic_serial_number(tenant_id: str) -> str:
     return f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'zentinelle:aibom:{tenant_id}')}"
 
 
+def _extract_agent_sbom_field(ep: Any, key: str) -> str:
+    """Look up optional OCI SBOM metadata across metadata, config, or top-level keys."""
+    for source in (_get(ep, 'metadata', None), _get(ep, 'config', None)):
+        if isinstance(source, dict):
+            val = source.get(key)
+            if val:
+                return str(val).strip()
+    top = _get(ep, key, None)
+    return str(top).strip() if top else ''
+
+
 def format_cyclonedx_bom(
     tenant_id: str,
     agents: Iterable[Any],
@@ -71,19 +82,38 @@ def format_cyclonedx_bom(
         else:
             capabilities_str = str(capabilities)
 
-        components.append({
+        agent_properties = [
+            {'name': 'zentinelle:kind', 'value': 'agent_endpoint'},
+            {'name': 'zentinelle:agent_type', 'value': agent_type},
+            {'name': 'zentinelle:status', 'value': ep_status},
+            {'name': 'zentinelle:health', 'value': health},
+            {'name': 'zentinelle:capabilities', 'value': capabilities_str},
+        ]
+        image_digest = _extract_agent_sbom_field(ep, 'image_digest')
+        if image_digest:
+            agent_properties.append({'name': 'zentinelle:image_digest', 'value': image_digest})
+
+        agent_component: Dict[str, Any] = {
             'type': 'application',
             'bom-ref': f'agent:{agent_id}',
             'name': name,
             'version': version_str,
-            'properties': [
-                {'name': 'zentinelle:kind', 'value': 'agent_endpoint'},
-                {'name': 'zentinelle:agent_type', 'value': agent_type},
-                {'name': 'zentinelle:status', 'value': ep_status},
-                {'name': 'zentinelle:health', 'value': health},
-                {'name': 'zentinelle:capabilities', 'value': capabilities_str},
-            ],
-        })
+            'properties': agent_properties,
+        }
+
+        sbom_artifact_ref = _extract_agent_sbom_field(ep, 'sbom_artifact_ref')
+        if sbom_artifact_ref:
+            sbom_format = _extract_agent_sbom_field(ep, 'sbom_format')
+            comment = f'OCI SBOM ({sbom_format})' if sbom_format else 'OCI SBOM'
+            agent_component['externalReferences'] = [
+                {
+                    'type': 'bom',
+                    'url': sbom_artifact_ref,
+                    'comment': comment,
+                }
+            ]
+
+        components.append(agent_component)
         agent_count += 1
 
     for m in models:

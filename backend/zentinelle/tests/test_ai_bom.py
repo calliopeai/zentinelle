@@ -135,6 +135,65 @@ class FormatCycloneDXBomUnitTests(TestCase):
         self.assertEqual(summary['zentinelle:total_models'], '1')
         self.assertEqual(summary['zentinelle:total_policies'], '1')
 
+    def test_agent_oci_sbom_external_reference_and_image_digest(self):
+        agents = [
+            {
+                'agent_id': 'astrolift-agent-1',
+                'name': 'Astrolift Agent',
+                'agent_type': 'claude_code',
+                'status': 'active',
+                'health': 'healthy',
+                'capabilities': ['code'],
+                'metadata': {
+                    'version': '3.0.0',
+                    'sbom_artifact_ref': 'oci://ghcr.io/calliopeai/agent@sha256:abcdef123456',
+                    'sbom_format': 'cyclonedx-json',
+                    'image_digest': 'sha256:abcdef123456',
+                },
+            },
+            {
+                'agent_id': 'config-sbom-agent',
+                'name': 'Config SBOM Agent',
+                'agent_type': 'custom',
+                'status': 'active',
+                'health': 'unknown',
+                'capabilities': [],
+                'config': {
+                    'sbom_artifact_ref': 'oci://registry.example.com/img@sha256:999999',
+                    'sbom_format': 'spdx-json',
+                },
+            },
+        ]
+
+        bom = format_cyclonedx_bom('tenant-sbom', agents, [], [], window_days=30)
+        by_ref = {c['bom-ref']: c for c in bom['components']}
+
+        ep1 = by_ref['agent:astrolift-agent-1']
+        self.assertEqual(
+            ep1['externalReferences'],
+            [
+                {
+                    'type': 'bom',
+                    'url': 'oci://ghcr.io/calliopeai/agent@sha256:abcdef123456',
+                    'comment': 'OCI SBOM (cyclonedx-json)',
+                }
+            ],
+        )
+        self.assertEqual(_props_map(ep1)['zentinelle:image_digest'], 'sha256:abcdef123456')
+
+        ep2 = by_ref['agent:config-sbom-agent']
+        self.assertEqual(
+            ep2['externalReferences'],
+            [
+                {
+                    'type': 'bom',
+                    'url': 'oci://registry.example.com/img@sha256:999999',
+                    'comment': 'OCI SBOM (spdx-json)',
+                }
+            ],
+        )
+        self.assertNotIn('zentinelle:image_digest', _props_map(ep2))
+
 
 class AIBomAPITests(TestCase):
     """Django API tests for GET /api/zentinelle/v1/compliance/ai-bom."""
