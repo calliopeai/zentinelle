@@ -751,6 +751,7 @@
         "alerts": "Alerts",
         "incidents": "Incidents",
         "events": "Events",
+        "traces": "Traces",
         "audit-log": "Audit log",
         "risks": "Risks",
         "compliance": "Compliance",
@@ -1628,6 +1629,68 @@
         "correlation": "Correlation id",
         "id": "Event id",
         "payload": "Payload"
+      }
+    },
+    "traces": {
+      "title": "Traces",
+      "description": "End-to-end OTLP execution spans, latencies, and GenAI telemetry across agents.",
+      "refresh": "Refresh",
+      "tableLabel": "Traces",
+      "rowLabel": "{name} trace from {agent} at {time}",
+      "columns": {
+        "started": "Started",
+        "trace": "Trace",
+        "agent": "Agent",
+        "models": "Models",
+        "spans": "Spans",
+        "duration": "Duration",
+        "status": "Status"
+      },
+      "status": {
+        "ok": "OK",
+        "error": "Error",
+        "unset": "Unset"
+      },
+      "filters": {
+        "window": "Window",
+        "windowOptions": {
+          "1": "Last 1 hour",
+          "6": "Last 6 hours",
+          "24": "Last 24 hours",
+          "168": "Last 7 days",
+          "720": "Last 30 days"
+        },
+        "agentPlaceholder": "Filter by agent ID",
+        "agentLabel": "Agent ID",
+        "sessionPlaceholder": "Filter by session ID",
+        "sessionLabel": "Session ID"
+      },
+      "empty": {
+        "title": "No traces yet",
+        "description": "Send OTLP spans to /api/zentinelle/v1/otlp/v1/traces to inspect agent execution waterfalls.",
+        "action": "See agents"
+      },
+      "emptyFiltered": {
+        "title": "No traces match",
+        "description": "Widen the time window or clear the agent and session filters."
+      },
+      "errors": {
+        "list": "Traces could not be loaded.",
+        "detail": "Trace spans could not be loaded."
+      },
+      "drawer": {
+        "title": "Trace waterfall",
+        "description": "{count, plural, one {# span} other {# spans}} · {duration} total",
+        "loading": "Loading spans…",
+        "traceId": "Trace ID",
+        "agentId": "Agent",
+        "sessionId": "Session",
+        "totalDuration": "Total duration",
+        "spanCount": "Spans",
+        "waterfallHeading": "Span waterfall",
+        "attributesHeading": "Telemetry attributes",
+        "noAttributes": "No telemetry attributes recorded for this span.",
+        "offset": "+{ms} offset"
       }
     },
     "audit": {

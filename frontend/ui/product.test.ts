@@ -37,7 +37,7 @@ describe("Zentinelle navigation (ui-overhaul-ia §4)", () => {
       expect(functionsOf(nav)).not.toContain("providers");
       expect(functionsOf(nav)).toContain("approvals");
     }
-    expect(functionsOf(navFor(ROLE_CAPABILITIES.admin))).toHaveLength(23);
+    expect(functionsOf(navFor(ROLE_CAPABILITIES.admin))).toHaveLength(24);
   });
 
   it("keeps the Astrolift deeplinks inside their areas", () => {

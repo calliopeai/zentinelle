@@ -137,6 +137,7 @@ from zentinelle.api.views.otlp import OtlpTracesView
 from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsChangesView, RuntimeSettingsChangeTransitionView,
     RuntimeSettingsRollbackView, RuntimeSettingsView)
+from zentinelle.api.views.traces import TraceDetailView, TraceListView
 from zentinelle.auth.oidc import OIDCCallbackView, OIDCLoginView
 
 app_name = 'zentinelle'
@@ -217,6 +218,8 @@ urlpatterns = [
     path('secrets/<str:agent_id>', SecretsView.as_view(), name='secrets-agent'),
     path('events', EventsView.as_view(), name='events'),
     path('otlp/v1/traces', OtlpTracesView.as_view(), name='otlp-traces'),
+    path('traces', TraceListView.as_view(), name='traces-list'),
+    path('traces/<str:trace_id>', TraceDetailView.as_view(), name='traces-detail'),
     path('astrolift/agents/<str:agent_id>/enforcements', AstroliftEnforcementView.as_view(), name='astrolift-enforcements'),
     path('astrolift/agents/<str:agent_id>/enforcements/<uuid:action_id>/outcome', AstroliftEnforcementOutcomeView.as_view(), name='astrolift-enforcement-outcome'),
     path('astrolift/agents/<str:agent_id>/evaluate', AstroliftAgentEvaluateView.as_view(), name='astrolift-agent-evaluate'),
