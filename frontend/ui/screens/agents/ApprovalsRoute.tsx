@@ -75,7 +75,6 @@ export function ApprovalsRoute({
       setError("");
     } catch (failure) {
       if (controller.signal.aborted) return;
-      setRequests([]);
       setError(
         failure instanceof Error && failure.message
           ? failure.message
@@ -126,7 +125,6 @@ export function ApprovalsRoute({
       );
       await refresh();
     } catch (failure) {
-      setRequests([]);
       setError(
         failure instanceof Error && failure.message
           ? failure.message

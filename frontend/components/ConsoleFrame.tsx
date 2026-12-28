@@ -8,7 +8,7 @@ import * as React from "react";
 import { setLocale } from "@/app/actions/locale";
 import { UiEnvironment } from "@/components/UiEnvironment";
 import {
-  AssistantBubble,
+  AssistantDock,
   ZentinelleAssistantProvider,
 } from "@/components/ZentinelleAssistant";
 import { pickerLocales, type Locale } from "@/i18n/config";
@@ -90,18 +90,19 @@ export function ConsoleFrame({
             router.refresh();
           }}
           onSignOut={async () => {
-            await logout();
-            window.location.href = "/auth/login";
+            try {
+              await logout();
+            } finally {
+              window.location.href = "/auth/login";
+            }
           }}
-          // The dock stays empty until the assistant lands (zentinelle#447);
-          // the assistant's bubble is the working assistant meanwhile.
+          assistant={<AssistantDock />}
           defaultAssistantHidden
           hiddenRoutes={UNBUILT_ROUTES}
           tabs={interimTabs(pathname, capabilities, navCopy)}
         >
           {children}
         </ZentinelleShell>
-        <AssistantBubble />
       </ZentinelleAssistantProvider>
     </UiEnvironment>
   );
