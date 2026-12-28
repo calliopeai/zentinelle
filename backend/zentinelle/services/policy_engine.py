@@ -1,6 +1,7 @@
 """
 Policy Engine - Evaluates policies for agents with inheritance support.
 """
+import fnmatch
 import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
@@ -332,6 +333,39 @@ class PolicyEngine:
         # only canonical/tenant-approved labels participate in selection.
         context['taxonomy'] = (endpoint.metadata or {}).get(
             'taxonomy', {'supported': [], 'unsupported': []})
+
+        # Server-side enforcement of active agent tool containment (#579).
+        containment = (endpoint.metadata or {}).get('containment')
+        if isinstance(containment, dict) and containment.get('active', True):
+            denied_tools = containment.get('denied_tools')
+            if isinstance(denied_tools, list) and denied_tools:
+                requested_tool = context.get('tool') or context.get('tool_name')
+                if isinstance(requested_tool, str) and requested_tool and any(
+                    isinstance(pattern, str) and pattern and (
+                        requested_tool == pattern or fnmatch.fnmatch(requested_tool, pattern)
+                    )
+                    for pattern in denied_tools
+                ):
+                    reason = f"Tool '{requested_tool}' is denied by active agent containment"
+                    return EvaluationResult(
+                        allowed=False,
+                        reason=reason,
+                        policies_evaluated=[{
+                            'id': 'agent-containment',
+                            'version': 1,
+                            'name': 'Agent Tool Containment',
+                            'type': 'containment',
+                            'result': 'fail',
+                            'message': reason,
+                            'matched_selectors': [],
+                            'coverage': 'enforced',
+                            'action': Action.BLOCK.value,
+                            'block_level': BlockLevel.TOOL_CALL.value,
+                        }],
+                        context=context,
+                        dry_run=dry_run,
+                        enforcement=refusal(target_capabilities),
+                    )
 
         policies = self.get_effective_policies(
             endpoint, user_id, policy_types=['output_filter'] if action == 'llm:response' else None,

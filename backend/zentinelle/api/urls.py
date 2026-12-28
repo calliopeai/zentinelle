@@ -124,6 +124,7 @@ from zentinelle.api.views.astrolift_reads import (AstroliftAuditView,
 from zentinelle.api.views.atlas import AtlasControlMapView
 from zentinelle.api.views.auth import (AuthConfigView, CSRFTokenView,
                                        LoginView, LogoutView, MeView)
+from zentinelle.api.views.delegation import DelegationIssueView
 from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
                                                 FleetEffectivenessView,
                                                 FunctionalAssertionView)
@@ -222,6 +223,7 @@ urlpatterns = [
     path('astrolift/agents/<str:agent_id>/approvals/<uuid:request_id>/decision', AstroliftAgentApprovalView.as_view(), name='astrolift-agent-approval'),
     path('heartbeat', HeartbeatView.as_view(), name='heartbeat'),
     path('evaluate', EvaluateView.as_view(), name='evaluate'),
+    path('delegation/issue', DelegationIssueView.as_view(), name='delegation-issue'),
     # The Go gateway reads the agent's tenant's stored provider key (#380).
     path('gateway/provider-key', GatewayProviderKeyView.as_view(), name='gateway-provider-key'),
 
