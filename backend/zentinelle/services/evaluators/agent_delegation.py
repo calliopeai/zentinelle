@@ -4,27 +4,24 @@ Agent delegation chain evaluator.
 Enforces trust boundaries when one agent spawns or delegates to another.
 Prevents permission escalation, trust spoofing, and recursive spawn attacks.
 
-This is the enforcement side of multi-agent trust (issue #21).
+This is the enforcement side of multi-agent trust (issue #21 / #581).
 Tokens are issued via: zentinelle.utils.delegation_tokens.issue_delegation_token()
 """
+import fnmatch
 import logging
 from typing import Any, Dict, List, Optional
-
-from django.core import signing
 
 from zentinelle.models import Policy
 from zentinelle.services.evaluators.base import (BasePolicyEvaluator,
                                                  PolicyResult)
+from zentinelle.utils.delegation_tokens import (SIGNING_SALT, TRUST_LEVELS,
+                                                DelegationTokenError,
+                                                verify_delegation_token)
 
 logger = logging.getLogger(__name__)
 
 # Delegation token validity: 1 hour (shorter than capability approvals)
 DELEGATION_TOKEN_MAX_AGE = 60 * 60
-
-SIGNING_SALT = 'agent-delegation-v1'
-
-# Trust level ordering — each hop can only go down, never up
-TRUST_LEVELS = ['restricted', 'standard', 'trusted', 'root']
 
 
 class AgentDelegationEvaluator(BasePolicyEvaluator):
@@ -67,6 +64,63 @@ class AgentDelegationEvaluator(BasePolicyEvaluator):
         delegation_chain: List[str] = context.get('delegation_chain', [])
         parent_trust_level = context.get('parent_trust_level', 'standard')
         requested_trust_level = context.get('requested_trust_level', 'standard')
+        token = context.get('delegation_token')
+
+        # 0. Cryptographic delegation token verification (#581).
+        # When a delegation_token is present, always verify it and replace
+        # untrusted caller-supplied claims with the signed token claims.
+        if token is not None and token != '':
+            expected_tenant_id = str(
+                context.get('_tenant_id') or getattr(policy, 'tenant_id', '') or ''
+            )
+            token_result, claims = self._validate_delegation_token(
+                token=token,
+                expected_tenant_id=expected_tenant_id,
+                claimed_parent_agent_id=parent_agent_id,
+                agent_id=context.get('_agent_id'),
+                policy_id=str(policy.id),
+            )
+            if not token_result.passed:
+                return token_result
+
+            parent_agent_id = claims['parent_agent_id']
+            parent_trust_level = claims.get('parent_trust_level', 'standard')
+            delegation_chain = claims.get('delegation_chain', [])
+            delegation_depth = claims.get('delegation_depth', 0)
+
+            token_max_depth = claims.get('max_depth')
+            if token_max_depth is not None and delegation_depth > token_max_depth:
+                return PolicyResult(
+                    passed=False,
+                    message=(
+                        f"Delegation depth {delegation_depth} exceeds the token's "
+                        f"authorized max depth of {token_max_depth}."
+                    ),
+                )
+
+            token_allowed_tools = claims.get('allowed_tools')
+            if token_allowed_tools is not None:
+                requested_tool = context.get('tool') or context.get('tool_name')
+                if isinstance(requested_tool, str) and requested_tool:
+                    if not any(
+                        requested_tool == pattern or fnmatch.fnmatch(requested_tool, pattern)
+                        for pattern in token_allowed_tools
+                    ):
+                        return PolicyResult(
+                            passed=False,
+                            message=(
+                                f"Tool '{requested_tool}' is not permitted by delegation "
+                                "token allowed_tools."
+                            ),
+                        )
+        elif config.get('require_signed_delegation_token', False) and parent_agent_id:
+            return PolicyResult(
+                passed=False,
+                message=(
+                    f"Policy '{policy.name}' requires a signed delegation token "
+                    "from the parent agent. No token provided."
+                ),
+            )
 
         # 1. Max delegation depth
         max_depth = config.get('max_delegation_depth', 3)
@@ -151,26 +205,6 @@ class AgentDelegationEvaluator(BasePolicyEvaluator):
                     f"(requested '{requested_trust_level}')."
                 )
 
-        # 7. Signed delegation token validation
-        if config.get('require_signed_delegation_token', False) and parent_agent_id:
-            token = context.get('delegation_token')
-            if not token:
-                return PolicyResult(
-                    passed=False,
-                    message=(
-                        f"Policy '{policy.name}' requires a signed delegation token "
-                        "from the parent agent. No token provided."
-                    ),
-                )
-            result = self._validate_delegation_token(
-                token=token,
-                parent_agent_id=parent_agent_id,
-                delegation_depth=delegation_depth,
-                policy_id=str(policy.id),
-            )
-            if not result.passed:
-                return result
-
         if delegation_depth > 0:
             warnings.append(
                 f"Delegated agent operating at depth {delegation_depth} "
@@ -182,73 +216,61 @@ class AgentDelegationEvaluator(BasePolicyEvaluator):
     def _validate_delegation_token(
         self,
         token: str,
-        parent_agent_id: str,
-        delegation_depth: int,
+        expected_tenant_id: str,
+        claimed_parent_agent_id: Optional[str],
+        agent_id: Optional[str],
         policy_id: str,
-    ) -> PolicyResult:
-        """
-        Validate a delegation token signed by the parent agent.
-
-        Expected payload:
-        {
-            "parent_agent_id": "agent:uuid",
-            "max_depth": 3,
-            "policy": "policy_uuid",          # optional
-            "granted_capabilities": ["..."],   # optional
-        }
-        """
+    ):
+        """Verify a cryptographic delegation token and check agent/policy bindings."""
         try:
-            payload = signing.loads(
+            claims = verify_delegation_token(
                 token,
-                salt=SIGNING_SALT,
+                expected_tenant_id=expected_tenant_id,
                 max_age=DELEGATION_TOKEN_MAX_AGE,
             )
+        except DelegationTokenError as exc:
+            return PolicyResult(passed=False, message=str(exc)), None
 
-            if payload.get('parent_agent_id') != parent_agent_id:
-                return PolicyResult(
+        token_parent = claims.get('parent_agent_id')
+        if claimed_parent_agent_id and token_parent != claimed_parent_agent_id:
+            return (
+                PolicyResult(
                     passed=False,
                     message=(
-                        f"Delegation token was issued by '{payload.get('parent_agent_id')}', "
-                        f"not '{parent_agent_id}'."
+                        f"Delegation token was issued by '{token_parent}', "
+                        f"not '{claimed_parent_agent_id}'."
                     ),
-                )
+                ),
+                None,
+            )
 
-            token_max_depth = payload.get('max_depth')
-            if token_max_depth is not None and delegation_depth > token_max_depth:
-                return PolicyResult(
+        token_child = claims.get('child_agent_id')
+        if token_child and agent_id and token_child != agent_id:
+            return (
+                PolicyResult(
                     passed=False,
                     message=(
-                        f"Delegation depth {delegation_depth} exceeds the token's "
-                        f"authorized max depth of {token_max_depth}."
+                        f"Delegation token was issued for child agent '{token_child}', "
+                        f"not '{agent_id}'."
                     ),
-                )
+                ),
+                None,
+            )
 
-            if 'policy' in payload and payload['policy'] != policy_id:
-                return PolicyResult(
+        token_policy = claims.get('policy_id') or claims.get('policy')
+        if token_policy and str(token_policy) != policy_id:
+            return (
+                PolicyResult(
                     passed=False,
                     message="Delegation token was issued for a different policy.",
-                )
+                ),
+                None,
+            )
 
-            logger.info(
-                "Delegation token validated: parent=%s depth=%d",
-                parent_agent_id,
-                delegation_depth,
-            )
-            return PolicyResult(passed=True)
-
-        except signing.SignatureExpired:
-            return PolicyResult(
-                passed=False,
-                message="Delegation token has expired. Parent must issue a new token.",
-            )
-        except signing.BadSignature:
-            return PolicyResult(
-                passed=False,
-                message="Delegation token signature is invalid.",
-            )
-        except Exception as exc:
-            logger.error("Error validating delegation token: %s", exc)
-            return PolicyResult(
-                passed=False,
-                message="Failed to validate delegation token.",
-            )
+        logger.info(
+            "Delegation token validated: parent=%s depth=%d salt=%s",
+            token_parent,
+            claims.get('delegation_depth', 0),
+            SIGNING_SALT,
+        )
+        return PolicyResult(passed=True), claims
