@@ -40,7 +40,7 @@ class RateLimitEvaluator(BasePolicyEvaluator):
         # and let any caller reset its own count by changing it.
         tenant_id = context.get('_tenant_id', 'unknown')
         endpoint_id = context.get('_endpoint_id', 'unknown')
-        key_prefix = f"zentinelle:ratelimit:{tenant_id}:{endpoint_id}:{policy.id}"
+        key_prefix = f"zentinelle:ratelimit:{tenant_id}:{endpoint_id}"
         # A claimed user_id is caller input too, so it splits the count only
         # when it cannot open a fresh bucket: the engine verified it (a hub
         # user token), or the policy is scoped to that one user.

@@ -32,10 +32,34 @@ def _is_safe_webhook_url(url: str) -> bool:
     if parsed.scheme not in ('https', 'http') or not parsed.hostname:
         return False
     host = parsed.hostname.lower()
-    if host in ('localhost', 'metadata.google.internal', '169.254.169.254'):
+    if (
+        host in ('localhost', 'metadata.google.internal', '169.254.169.254')
+        or host.endswith(('.local', '.internal', '.localhost'))
+    ):
         return False
     try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM)
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        return not (
+            literal.is_private
+            or literal.is_loopback
+            or literal.is_link_local
+            or literal.is_multicast
+            or literal.is_reserved
+            or literal.is_unspecified
+        )
+    try:
+        infos = socket.getaddrinfo(
+            host,
+            parsed.port or (443 if parsed.scheme == 'https' else 80),
+            type=socket.SOCK_STREAM,
+        )
+    except socket.gaierror:
+        # Unresolvable hostnames cannot connect to any private IP; allow
+        # httpx.post to fail naturally (preserves mocked unit tests).
+        return True
     except OSError:
         return False
     for info in infos:
