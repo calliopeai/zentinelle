@@ -36,6 +36,13 @@ export const SEVERITY_TONE: Record<string, StatusTone> = {
   info: "muted",
 };
 
+export const EFFECTIVENESS_STATUS_TONE: Record<string, StatusTone> = {
+  effective: "ok",
+  degraded: "warn",
+  ineffective: "error",
+  insufficient_data: "muted",
+};
+
 export function toneOf(
   map: Record<string, StatusTone>,
   value: string | null | undefined,
@@ -120,6 +127,22 @@ export function formatUsd(value: number | string | null | undefined) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+export function formatTaskCost(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return "—";
+  if (value > 0 && value < 0.01) {
+    return `$${value.toLocaleString("en-US", {
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4,
+    })}`;
+  }
+  return formatUsd(value);
+}
+
+export function formatPercent(ratio: number | null | undefined) {
+  if (ratio == null || !Number.isFinite(ratio)) return "—";
+  return `${(ratio * 100).toFixed(1)}%`;
 }
 
 /** Where an agent's page lives: its Astrolift deeplink slug, unchanged (bootstrap.md, "Deeplink URL convention"). */

@@ -19,6 +19,12 @@ import {
   type ControlAction,
 } from "./AgentControlsTab";
 import { AgentDetailScreen, type AgentTab } from "./AgentDetailScreen";
+import {
+  AgentEffectivenessScreen,
+  type AgentEffectivenessData,
+  type EffectivenessPeriod,
+  type EffectivenessWindowHours,
+} from "./AgentEffectivenessScreen";
 import { AgentInteractionsTab } from "./AgentInteractionsTab";
 import {
   AgentPoliciesTab,
@@ -47,6 +53,11 @@ export interface AgentRestClient {
   effective: (
     endpointId: string,
   ) => Promise<{ policies: EffectivePolicyRow[]; tools: ToolPermissions }>;
+  /** GET /agent/{agent_id}/effectiveness?window_hours={hours}. */
+  effectiveness: (
+    agentId: string,
+    windowHours: EffectivenessWindowHours,
+  ) => Promise<AgentEffectivenessData>;
 }
 
 async function messageOf(response: Response) {
@@ -95,6 +106,14 @@ export const restClient: AgentRestClient = {
       resolved: { tool_permissions: ToolPermissions };
     };
     return { policies: body.policies, tools: body.resolved.tool_permissions };
+  },
+  async effectiveness(agentId, windowHours) {
+    const response = await authenticatedFetch(
+      `${API_URL}/agent/${encodeURIComponent(agentId)}/effectiveness?window_hours=${windowHours}`,
+      { headers: { Accept: "application/json" } },
+    );
+    if (!response.ok) throw new Error(await messageOf(response));
+    return (await response.json()) as AgentEffectivenessData;
   },
 };
 
@@ -274,6 +293,32 @@ function PoliciesPanel({
   );
 }
 
+function EffectivenessPanel({
+  agentId,
+  client,
+}: {
+  agentId: string;
+  client: AgentRestClient;
+}) {
+  const t = useTranslations("agents.detail.errors");
+  const [period, setPeriod] = React.useState<EffectivenessPeriod>("24");
+  const windowHours = Number(period) as EffectivenessWindowHours;
+  const scorecard = useRest(
+    () => client.effectiveness(agentId, windowHours),
+    `${agentId}:${windowHours}`,
+  );
+  return (
+    <AgentEffectivenessScreen
+      period={period}
+      onPeriodChange={setPeriod}
+      data={scorecard.value ?? null}
+      loading={scorecard.loading}
+      error={described(scorecard.error, t("effectiveness"))}
+      onRetry={scorecard.retry}
+    />
+  );
+}
+
 export interface AgentDetailRouteProps {
   /** The slug from the path: the Astrolift deeplink's agent_id. */
   agentId: string;
@@ -315,6 +360,8 @@ export function AgentDetailRoute({
         <InteractionsPanel endpointId={id} />
       ) : tab === "usage" ? (
         <UsagePanel endpointId={id} agentId={agentId} />
+      ) : tab === "effectiveness" ? (
+        <EffectivenessPanel agentId={agentId} client={client} />
       ) : tab === "compliance" ? (
         <CompliancePanel endpointId={id} agentId={agentId} />
       ) : tab === "policies" ? (

@@ -961,6 +961,7 @@
         "activity": "Activity",
         "interactions": "Interactions",
         "usage": "Usage",
+        "effectiveness": "Effectiveness",
         "compliance": "Compliance",
         "controls": "Controls",
         "policies": "Policies"
@@ -986,7 +987,8 @@
       "errors": {
         "controls": "Controls could not be loaded.",
         "action": "The control action was not applied.",
-        "policies": "Policies could not be loaded."
+        "policies": "Policies could not be loaded.",
+        "effectiveness": "Effectiveness could not be loaded."
       }
     },
     "activity": {
@@ -1037,6 +1039,55 @@
       "tokens": "Tokens",
       "cost": "Cost",
       "costHint": "{window}, estimated from registry prices"
+    },
+    "effectiveness": {
+      "title": "Effectiveness scorecard",
+      "description": "Deterministic task outcomes, tool health, contract assertions and policy friction.",
+      "period": "Lookback period",
+      "loading": "Loading effectiveness",
+      "error": "Could not load effectiveness",
+      "scoreLabel": "Composite effectiveness score",
+      "scoreOutOf": "/ 100",
+      "noScore": "—",
+      "asOf": "As of {time}",
+      "avgTurns": "{turns} avg turns",
+      "metricsLabel": "Effectiveness metrics",
+      "statuses": {
+        "effective": "Effective",
+        "degraded": "Degraded",
+        "ineffective": "Ineffective",
+        "insufficient_data": "Insufficient data"
+      },
+      "stats": {
+        "completionRate": "Task completion rate",
+        "completionHint": "{completed} of {total} tasks completed",
+        "completionEmpty": "No task outcomes recorded",
+        "toolSuccessRate": "Tool success rate",
+        "toolHint": "{succeeded} of {total} calls succeeded",
+        "toolEmpty": "No tool calls recorded",
+        "thrashingTag": "{count, plural, one {# thrashing session} other {# thrashing sessions}}",
+        "costPerTask": "Cost per completed task",
+        "costHint": "Cache hit {cacheHit} · {totalCost} total",
+        "policyFriction": "Policy friction rate",
+        "frictionHint": "{blocks} blocked, {held} held of {evaluated} evaluated",
+        "frictionEmpty": "No policy evaluations recorded"
+      },
+      "assertions": {
+        "title": "Functional contract assertions",
+        "description": "Deterministic assertions evaluated against task outcomes.",
+        "empty": "No functional contract assertions were evaluated in this window.",
+        "evaluated": "Evaluated",
+        "passed": "Passed",
+        "failed": "Failed",
+        "passRate": "Pass rate",
+        "failedByType": "Failed assertions by type",
+        "failedCount": "{count, plural, one {# failure} other {# failures}}"
+      },
+      "findings": {
+        "title": "Actionable findings",
+        "description": "Deterministic signals flagging degraded effectiveness or policy friction.",
+        "empty": "No effectiveness issues detected in this window."
+      }
     },
     "compliance": {
       "label": "Agent violations",

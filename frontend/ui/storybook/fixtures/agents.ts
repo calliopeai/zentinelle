@@ -39,6 +39,7 @@ import type { HeldApproval } from "@/lib/approvals";
 
 import { mockError, mockLoading, mockQuery } from "../graphql";
 import type { AgentControlData } from "../../screens/agents/AgentControlsTab";
+import type { AgentEffectivenessData } from "../../screens/agents/AgentEffectivenessScreen";
 import type {
   EffectivePolicyRow,
   ToolPermissions,
@@ -582,6 +583,186 @@ export const toolPermissions: ToolPermissions = {
   allowed: ["search_kb", "create_ticket"],
   denied: ["delete_customer"],
   requires_approval: ["refund_order"],
+};
+
+export const effectiveness: AgentEffectivenessData = {
+  tenant_id: "00000000-0000-0000-0000-000000000001",
+  agent_id: "agent-a-7f3c",
+  window_hours: 24,
+  since: "2026-10-15T14:10:00Z",
+  as_of: "2026-10-16T14:10:00Z",
+  effectiveness_score: 91.4,
+  status: "effective",
+  tasks: {
+    total: 120,
+    completed: 112,
+    failed: 5,
+    abandoned: 2,
+    blocked_by_policy: 1,
+    escalated: 0,
+    completion_rate: 0.9333,
+    avg_turns: 4.2,
+  },
+  tools: {
+    total: 410,
+    succeeded: 394,
+    failed: 16,
+    success_rate: 0.961,
+    thrashing_sessions: 0,
+  },
+  assertions: {
+    evaluated: 88,
+    passed: 84,
+    failed: 4,
+    pass_rate: 0.9545,
+    failed_by_type: { max_turns: 3, required_artifacts: 1 },
+  },
+  efficiency: {
+    total_tokens: 1_420_000,
+    cache_read_tokens: 710_000,
+    cache_hit_ratio: 0.562,
+    total_cost_usd: 4.18,
+    cost_per_completed_task_usd: 0.0373,
+  },
+  policy_friction: {
+    actions_evaluated: 250,
+    blocks: 3,
+    approvals_held: 6,
+    friction_rate: 0.036,
+  },
+  findings: [],
+};
+
+export const degradedEffectiveness: AgentEffectivenessData = {
+  ...effectiveness,
+  effectiveness_score: 64.2,
+  status: "degraded",
+  tasks: {
+    total: 45,
+    completed: 33,
+    failed: 8,
+    abandoned: 2,
+    blocked_by_policy: 2,
+    escalated: 0,
+    completion_rate: 0.7333,
+    avg_turns: 9.6,
+  },
+  tools: {
+    total: 190,
+    succeeded: 152,
+    failed: 38,
+    success_rate: 0.8,
+    thrashing_sessions: 2,
+  },
+  assertions: {
+    evaluated: 40,
+    passed: 31,
+    failed: 9,
+    pass_rate: 0.775,
+    failed_by_type: {
+      max_turns: 5,
+      must_call_tools: 3,
+      max_cost_usd: 1,
+    },
+  },
+  efficiency: {
+    total_tokens: 890_000,
+    cache_read_tokens: 195_000,
+    cache_hit_ratio: 0.24,
+    total_cost_usd: 6.92,
+    cost_per_completed_task_usd: 0.2097,
+  },
+  policy_friction: {
+    actions_evaluated: 80,
+    blocks: 12,
+    approvals_held: 10,
+    friction_rate: 0.275,
+  },
+  findings: [
+    "Low task completion rate (73.3% across 45 tasks).",
+    "Elevated tool failure rate (20.0% of 190 calls).",
+    "Detected 2 session(s) with repeated identical tool-call loops.",
+    "9 functional contract assertion(s) failed: max_turns (5), must_call_tools (3), max_cost_usd (1).",
+    "High policy friction (27.5% of evaluated actions blocked or held).",
+  ],
+};
+
+export const ineffectiveEffectiveness: AgentEffectivenessData = {
+  ...degradedEffectiveness,
+  effectiveness_score: 32.5,
+  status: "ineffective",
+  tasks: {
+    total: 20,
+    completed: 7,
+    failed: 10,
+    abandoned: 2,
+    blocked_by_policy: 1,
+    escalated: 0,
+    completion_rate: 0.35,
+    avg_turns: 14.1,
+  },
+  tools: {
+    total: 95,
+    succeeded: 48,
+    failed: 47,
+    success_rate: 0.5053,
+    thrashing_sessions: 4,
+  },
+  findings: [
+    "Low task completion rate (35.0% across 20 tasks).",
+    "Elevated tool failure rate (49.5% of 95 calls).",
+    "Detected 4 session(s) with repeated identical tool-call loops.",
+  ],
+};
+
+export const insufficientEffectiveness: AgentEffectivenessData = {
+  tenant_id: "00000000-0000-0000-0000-000000000001",
+  agent_id: "agent-a-55b2",
+  window_hours: 24,
+  since: "2026-10-15T14:10:00Z",
+  as_of: "2026-10-16T14:10:00Z",
+  effectiveness_score: null,
+  status: "insufficient_data",
+  tasks: {
+    total: 0,
+    completed: 0,
+    failed: 0,
+    abandoned: 0,
+    blocked_by_policy: 0,
+    escalated: 0,
+    completion_rate: null,
+    avg_turns: null,
+  },
+  tools: {
+    total: 0,
+    succeeded: 0,
+    failed: 0,
+    success_rate: null,
+    thrashing_sessions: 0,
+  },
+  assertions: {
+    evaluated: 0,
+    passed: 0,
+    failed: 0,
+    pass_rate: null,
+    failed_by_type: {},
+  },
+  efficiency: {
+    total_tokens: 0,
+    cache_read_tokens: 0,
+    cache_hit_ratio: 0,
+    total_cost_usd: 0,
+    cost_per_completed_task_usd: null,
+  },
+  policy_friction: {
+    actions_evaluated: 0,
+    blocks: 0,
+    approvals_held: 0,
+    friction_rate: 0,
+  },
+  findings: [
+    "No task outcomes, tool calls, or policy evaluations recorded in window.",
+  ],
 };
 
 /* GET /approvals/requests (REST): held agent-host calls, at fixed times before and after NOW. */
