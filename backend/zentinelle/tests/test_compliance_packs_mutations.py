@@ -49,9 +49,13 @@ class ListCompliancePacksTests(TestCase):
         payload = result.data['listCompliancePacks']
         self.assertTrue(payload['success'])
         names = {p['name'] for p in payload['packs']}
-        # The five packs documented in test_compliance_packs.py
+        # All compliance packs documented in test_compliance_packs.py
         self.assertEqual(
-            names, {'hipaa', 'soc2', 'gdpr', 'eu_ai_act', 'nist_ai_rmf'},
+            names,
+            {
+                'hipaa', 'soc2', 'gdpr', 'eu_ai_act', 'nist_ai_rmf',
+                'iso_42001', 'owasp_agentic', 'eu_ai_act_annex_iii',
+            },
         )
 
     def test_list_metadata_shape(self):
