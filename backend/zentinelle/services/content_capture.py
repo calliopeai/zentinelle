@@ -20,11 +20,24 @@ UUID_TOKEN = re.compile(r'(?<![\w.%+@-])([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 
 def capture_mode(tenant_id=None):
     if tenant_id:
+        cache_key = f'zentinelle:capture_mode:{tenant_id}'
+        try:
+            from django.core.cache import cache
+            cached = cache.get(cache_key)
+            if cached in ('metadata', 'redacted', 'full'):
+                return cached
+        except Exception:
+            pass
         try:
             from zentinelle.models import TenantConfig
             stored = TenantConfig.objects.filter(tenant_id=str(tenant_id)).values_list('settings', flat=True).first() or {}
             configured = stored.get('content_capture_mode')
             if configured in ('metadata', 'redacted', 'full'):
+                try:
+                    from django.core.cache import cache
+                    cache.set(cache_key, configured, timeout=30)
+                except Exception:
+                    pass
                 return configured
         except Exception:
             pass

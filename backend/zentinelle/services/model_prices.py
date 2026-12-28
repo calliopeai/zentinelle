@@ -13,7 +13,7 @@ SOURCES = {
     'anthropic': 'https://platform.claude.com/docs/en/about-claude/pricing',
     'openai': 'https://developers.openai.com/api/docs/pricing',
     'google': 'https://ai.google.dev/gemini-api/docs/pricing',
-    'aws_bedrock': 'https://aws.amazon.com/bedrock/pricing/',
+    'bedrock': 'https://aws.amazon.com/bedrock/pricing/',
     'openrouter': 'https://openrouter.ai/amazon/ergo-1.0',
 }
 AS_OF = '2026-10-16'
@@ -139,10 +139,14 @@ CATALOG_2026_10_16 = (
 CATALOG_2026_12_08_ADDITIONS = (
     # Amazon Ergo on AWS Bedrock (cross-region inference profiles and base ID)
     # and OpenRouter. Prompt cache rates: $0.03/$1.25 (global) and $0.033/$1.375 (US) per 1M.
-    ('global.amazon.ergo-1.0', 'aws_bedrock', 'Amazon Ergo 1.0 (Global)', '1.00', '3.00', {}),
-    ('us.amazon.ergo-1.0', 'aws_bedrock', 'Amazon Ergo 1.0 (US)', '1.10', '3.30', {}),
-    ('amazon.ergo-1.0', 'aws_bedrock', 'Amazon Ergo 1.0', '1.00', '3.00', {}),
-    ('amazon/ergo-1.0', 'openrouter', 'Amazon Ergo 1.0', '1.00', '3.00', {}),
+    ('global.amazon.ergo-1.0', 'bedrock', 'Amazon Ergo 1.0 (Global)', '1.00', '3.00', {
+        'cache_read': '0.03', 'cache_write': '1.25'}),
+    ('us.amazon.ergo-1.0', 'bedrock', 'Amazon Ergo 1.0 (US)', '1.10', '3.30', {
+        'cache_read': '0.033', 'cache_write': '1.375'}),
+    ('amazon.ergo-1.0', 'bedrock', 'Amazon Ergo 1.0', '1.00', '3.00', {
+        'cache_read': '0.03', 'cache_write': '1.25'}),
+    ('amazon/ergo-1.0', 'openrouter', 'Amazon Ergo 1.0', '1.00', '3.00', {
+        'cache_read': '0.03', 'cache_write': '1.25'}),
 )
 
 CATALOG_2026_12_08 = CATALOG_2026_10_16 + CATALOG_2026_12_08_ADDITIONS

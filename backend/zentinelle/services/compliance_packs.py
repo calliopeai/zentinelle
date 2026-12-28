@@ -30,8 +30,9 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                     "block_pii": True,
                     "block_secrets": True,
                     "blocked_patterns": [
-                        r"\b\d{3}-\d{2}-\d{4}\b",   # SSN
-                        r"\b\d{10,11}\b",             # NPI / phone
+                        r"\b\d{3}-\d{2}-\d{4}\b",                                    # SSN
+                        r"\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b",    # Formatted US phone
+                        r"\b(?:NPI|MRN)[\s:#-]*\d{7,10}\b",                          # Labeled NPI / MRN
                     ],
                     "filter_code_blocks": False,
                 },

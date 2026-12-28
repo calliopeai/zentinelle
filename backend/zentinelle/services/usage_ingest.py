@@ -117,6 +117,12 @@ def normalize_tokens(data):
                 raise InvalidUsage(f'{key} exceeds the input token count')
             counts['input_tokens'] = input_tokens - cached
         break
+    if data.get('prompt_tokens_includes_cache') is True:
+        cached_total = (counts['cache_read_tokens'] or 0) + (counts['cache_write_tokens'] or 0)
+        input_tokens = counts['input_tokens'] or 0
+        if cached_total > input_tokens:
+            raise InvalidUsage('cache tokens exceed inclusive input token count')
+        counts['input_tokens'] = input_tokens - cached_total
     return {name: value or 0 for name, value in counts.items()}
 
 
@@ -142,14 +148,20 @@ def cost_amount(value, key):
 def server_cost(model, tokens, provider=''):
     """Price a call from the model registry, or None when the model is unpriced.
 
-    Cache tokens are priced at the full input rate until per-model cache rates
-    exist, so a cached workload is never shown as cheaper than it can be.
+    Prices uncached input, cache reads, cache writes, and output at their
+    respective tier rates.
     """
     from zentinelle.services.usage_tracking import UsageTrackingService
     if not model:
         return None
     input_cost, output_cost = UsageTrackingService.calculate_cost(
-        model, billable_input(tokens), tokens['output_tokens'], provider)
+        model,
+        tokens['input_tokens'],
+        tokens['output_tokens'],
+        provider,
+        cache_read_tokens=tokens['cache_read_tokens'],
+        cache_write_tokens=tokens['cache_write_tokens'],
+    )
     if input_cost is None:
         return None
     return input_cost + output_cost
@@ -183,8 +195,9 @@ def record_usage_event(event):
     payload = event.payload or {}
     if not isinstance(payload, dict):
         raise InvalidUsage('usage payload must be an object')
+    from zentinelle.services.usage_tracking import canonical_provider
     tokens = normalize_tokens(payload)
-    provider = str(payload.get('provider') or '').lower()[:50]
+    provider = canonical_provider(str(payload.get('provider') or ''))[:50]
     model = str(payload.get('model') or '')[:100]
     if not model:
         raise InvalidUsage('usage event has no model')

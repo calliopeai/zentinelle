@@ -40,6 +40,8 @@ def normalize_context(value):
         # provider does not read, and a cap it does not honour is no bound.
         if context['max_output_tokens'] is None and context.get('provider') in ('google', 'vertex'):
             context['max_output_tokens'] = _gemini_max_output_tokens(body)
+        if context['max_output_tokens'] is None and context.get('provider') in ('bedrock', 'aws_bedrock'):
+            context['max_output_tokens'] = _bedrock_max_output_tokens(body)
         from zentinelle.services.multimodal_scanner import analyze_request_body
         media = analyze_request_body(body, context.get('provider', ''))
         if media.has_media:
@@ -79,6 +81,17 @@ def _gemini_max_output_tokens(body):
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             return None
     return tokens * candidates
+
+
+def _bedrock_max_output_tokens(body):
+    """Bedrock Converse puts its output cap at inferenceConfig.maxTokens."""
+    config = body.get('inferenceConfig', body.get('inference_config'))
+    if not isinstance(config, dict):
+        return None
+    tokens = config.get('maxTokens', config.get('max_tokens'))
+    if not isinstance(tokens, int) or isinstance(tokens, bool) or tokens <= 0:
+        return None
+    return tokens
 
 
 def normalize_output_text(text):

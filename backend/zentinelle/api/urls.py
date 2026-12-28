@@ -124,6 +124,9 @@ from zentinelle.api.views.astrolift_reads import (AstroliftAuditView,
 from zentinelle.api.views.atlas import AtlasControlMapView
 from zentinelle.api.views.auth import (AuthConfigView, CSRFTokenView,
                                        LoginView, LogoutView, MeView)
+from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
+                                                FleetEffectivenessView,
+                                                FunctionalAssertionView)
 from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
@@ -191,6 +194,9 @@ urlpatterns = [
     path('threats/atlas', AtlasControlMapView.as_view(), name='atlas-control-map'),
     path('evidence/controls', ControlEvidenceView.as_view(), name='control-evidence'),
     path('budgets/showback', BudgetShowbackView.as_view(), name='budget-showback'),
+    path('effectiveness', FleetEffectivenessView.as_view(), name='fleet-effectiveness'),
+    path('effectiveness/assert', FunctionalAssertionView.as_view(), name='functional-assertion'),
+    path('agent/<str:agent_id>/effectiveness', AgentEffectivenessView.as_view(), name='agent-effectiveness'),
     path('models/route-canary', ModelRouteCanaryView.as_view(), name='model-route-canary'),
     path('models/route-canary/<uuid:canary_id>/rollback', ModelRouteCanaryRollbackView.as_view(), name='model-route-canary-rollback'),
     path('controls/brocs', BrocsControlMapView.as_view(), name='brocs-control-map'),
