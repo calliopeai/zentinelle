@@ -96,6 +96,7 @@ from zentinelle.api.views import (AcknowledgeAlertView, AgentControlView,
                                   SystemPromptsView,
                                   TelemetryDeliveryHealthView,
                                   ViolationsListView)
+from zentinelle.api.views.ai_bom import AIBomView
 from zentinelle.api.views.approvals import (ApprovalIssueView,
                                             ApprovalRequestDecisionView,
                                             ApprovalRequestListView,
@@ -279,6 +280,7 @@ urlpatterns = [
     path('agent/<slug:agent_id>/summary', AgentSummaryView.as_view(), name='agent-summary'),
 
     # Compliance export endpoints
+    path('compliance/ai-bom', AIBomView.as_view(), name='compliance-ai-bom'),
     path('export/violations.csv', ExportViolationsCSVView.as_view(), name='export-violations-csv'),
     path('export/compliance-report.csv', ExportComplianceReportCSVView.as_view(), name='export-compliance-csv'),
     path('export/summary.json', ComplianceReportSummaryView.as_view(), name='export-summary'),
