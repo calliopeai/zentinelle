@@ -7,28 +7,30 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 VALID_POLICY_TYPES = {
-    'system_prompt', 'ai_guardrail', 'model_restriction', 'context_limit',
-    'output_filter', 'agent_capability', 'agent_memory', 'human_oversight',
-    'resource_quota', 'budget_limit', 'rate_limit', 'tool_permission',
-    'network_policy', 'secret_access', 'data_access', 'audit_policy',
-    'session_policy', 'data_retention',
+    'system_prompt', 'ai_guardrail', 'prompt_injection', 'model_restriction',
+    'context_limit', 'output_filter', 'agent_capability', 'agent_memory',
+    'agent_delegation', 'human_oversight', 'resource_quota', 'budget_limit',
+    'rate_limit', 'behavioral_baseline', 'tool_permission', 'network_policy',
+    'secret_access', 'data_access', 'audit_policy', 'session_policy',
+    'session_quota', 'data_retention', 'safety_settings', 'multimodal_policy',
+}
+
+EXPECTED_PACK_NAMES = {
+    'hipaa', 'soc2', 'gdpr', 'eu_ai_act', 'nist_ai_rmf',
+    'iso_42001', 'owasp_agentic', 'eu_ai_act_annex_iii',
 }
 
 
 class TestListPacks(unittest.TestCase):
-    """test_list_packs_returns_five_packs"""
+    """test_list_packs_returns_all_packs"""
 
-    def test_list_packs_returns_five_packs(self):
+    def test_list_packs_returns_all_packs(self):
         from zentinelle.services.compliance_packs import list_packs
 
         packs = list_packs()
         names = {p['name'] for p in packs}
-        self.assertIn('hipaa', names)
-        self.assertIn('soc2', names)
-        self.assertIn('gdpr', names)
-        self.assertIn('eu_ai_act', names)
-        self.assertIn('nist_ai_rmf', names)
-        self.assertEqual(len(packs), 5)
+        self.assertEqual(names, EXPECTED_PACK_NAMES)
+        self.assertEqual(len(packs), 8)
 
     def test_list_packs_metadata_shape(self):
         """Each pack metadata entry has the expected keys and no policy list."""
@@ -66,10 +68,12 @@ class TestGetPack(unittest.TestCase):
     def test_get_pack_all_known_packs(self):
         from zentinelle.services.compliance_packs import get_pack
 
-        for name in ('hipaa', 'soc2', 'gdpr', 'eu_ai_act'):
+        for name in EXPECTED_PACK_NAMES:
             pack = get_pack(name)
             self.assertIsNotNone(pack, f"Pack '{name}' should exist")
             self.assertEqual(pack['name'], name)
+            self.assertIsInstance(pack['policies'], list)
+            self.assertGreater(len(pack['policies']), 0)
 
 
 class TestActivatePack(unittest.TestCase):
@@ -132,6 +136,24 @@ class TestActivatePack(unittest.TestCase):
             defaults = c.kwargs.get('defaults', c[1].get('defaults', {}))
             self.assertEqual(defaults.get('enforcement'), 'audit')
 
+    @patch('zentinelle.models.Policy')
+    def test_activate_2026_packs_create_policies(self, MockPolicy):
+        from zentinelle.services.compliance_packs import (activate_pack,
+                                                          get_pack)
+
+        for pack_name in ('iso_42001', 'owasp_agentic', 'eu_ai_act_annex_iii'):
+            MockPolicy.objects.update_or_create.reset_mock()
+            MockPolicy.objects.update_or_create.return_value = (MagicMock(), True)
+            pack = get_pack(pack_name)
+            result = activate_pack(tenant_id='tenant-2026', pack_name=pack_name)
+            self.assertEqual(result['pack'], pack_name)
+            self.assertEqual(result['policies_created'], len(pack['policies']))
+            self.assertEqual(result['policies_updated'], 0)
+            self.assertEqual(
+                MockPolicy.objects.update_or_create.call_count,
+                len(pack['policies']),
+            )
+
     def test_activate_pack_unknown_raises(self):
         from zentinelle.services.compliance_packs import activate_pack
 
@@ -145,18 +167,22 @@ class TestAllPacksUseValidPolicyTypes(unittest.TestCase):
     """test_all_packs_use_valid_policy_types"""
 
     def test_all_packs_use_valid_policy_types(self):
+        from zentinelle.models.policy import Policy
         from zentinelle.services.compliance_packs import COMPLIANCE_PACKS
+
+        model_policy_types = set(Policy.PolicyType.values)
+        self.assertEqual(VALID_POLICY_TYPES, model_policy_types)
 
         for pack_name, pack in COMPLIANCE_PACKS.items():
             for policy in pack['policies']:
                 policy_type = policy['policy_type']
                 self.assertIn(
                     policy_type,
-                    VALID_POLICY_TYPES,
+                    model_policy_types,
                     msg=(
                         f"Pack '{pack_name}', policy '{policy['name']}' has "
                         f"invalid policy_type='{policy_type}'. "
-                        f"Valid types: {sorted(VALID_POLICY_TYPES)}"
+                        f"Valid types: {sorted(model_policy_types)}"
                     ),
                 )
 
@@ -183,9 +209,10 @@ class TestAllPacksUseValidPolicyTypes(unittest.TestCase):
             )
 
     def test_pack_enforcement_values_are_valid(self):
+        from zentinelle.models.policy import Policy
         from zentinelle.services.compliance_packs import COMPLIANCE_PACKS
 
-        valid_enforcement = {'enforce', 'audit', 'disabled'}
+        valid_enforcement = set(Policy.Enforcement.values)
         for pack_name, pack in COMPLIANCE_PACKS.items():
             for policy in pack['policies']:
                 self.assertIn(

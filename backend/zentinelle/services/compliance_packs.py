@@ -402,6 +402,288 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
             },
         ],
     },
+
+    "iso_42001": {
+        "name": "iso_42001",
+        "display_name": "ISO/IEC 42001:2023 (AIMS)",
+        "version": "2026-01",
+        "description": (
+            "Baseline policies for ISO/IEC 42001:2023 AI Management System (AIMS) compliance. "
+            "Covers AI system inventory and model restriction, risk-based human oversight, "
+            "data and PII governance, comprehensive audit logging, and budget/resource limits."
+        ),
+        "policies": [
+            # Annex A.4 / A.5 — AI system inventory and approved model provenance
+            {
+                "name": "ISO 42001: AI System & Model Inventory",
+                "policy_type": "model_restriction",
+                "enforcement": "audit",
+                "priority": 85,
+                "config": {
+                    "allowed_models": [],
+                    "allowed_providers": [],
+                    "blocked_models": [],
+                    "blocked_providers": [],
+                },
+            },
+            # Annex A.6 / Clause 6.1 — Risk-based human oversight for high-impact actions
+            {
+                "name": "ISO 42001: Risk-Based Human Oversight",
+                "policy_type": "human_oversight",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "require_approval_for": ["high_cost", "sensitive_data", "external_calls"],
+                    "approval_timeout_seconds": 300,
+                    "auto_approve_below_cost_usd": 1.0,
+                },
+            },
+            # Annex A.7 — Data and PII governance on AI outputs
+            {
+                "name": "ISO 42001: Data & PII Governance Filter",
+                "policy_type": "output_filter",
+                "enforcement": "enforce",
+                "priority": 85,
+                "config": {
+                    "block_pii": True,
+                    "block_secrets": True,
+                    "blocked_patterns": [],
+                    "filter_code_blocks": False,
+                },
+            },
+            # Annex A.7 — Data access controls for AI training and inference sources
+            {
+                "name": "ISO 42001: Data Access Governance",
+                "policy_type": "data_access",
+                "enforcement": "enforce",
+                "priority": 80,
+                "config": {
+                    "allowed_datasources": [],
+                    "blocked_datasources": ["restricted_training_data", "raw_pii"],
+                    "pii_allowed": False,
+                    "require_encryption": True,
+                    "blocked_tables": ["raw_pii"],
+                },
+            },
+            # Clause 9.1 / Annex A.8 — Monitoring, measurement, and audit logging
+            {
+                "name": "ISO 42001: AIMS Audit Logging",
+                "policy_type": "audit_policy",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "required_fields": ["user_id", "action", "model"],
+                    "required_for_actions": ["llm:invoke", "tool_call", "data_access"],
+                    "log_all_prompts": True,
+                    "log_all_responses": True,
+                    "log_tool_calls": True,
+                    "retention_days": 1095,  # 3 years
+                },
+            },
+            # Clause 7.1 — AI resource and budget governance
+            {
+                "name": "ISO 42001: AI Resource & Budget Limits",
+                "policy_type": "budget_limit",
+                "enforcement": "audit",
+                "priority": 75,
+                "config": {
+                    "monthly_budget_usd": 5000.0,
+                    "alert_threshold_percent": 80,
+                    "hard_limit": False,
+                },
+            },
+        ],
+    },
+
+    "owasp_agentic": {
+        "name": "owasp_agentic",
+        "display_name": "OWASP Top 10 for Agentic Applications 2026",
+        "version": "2026-01",
+        "description": (
+            "Baseline policies for OWASP Top 10 for Agentic Applications 2026 (ASI01-ASI10). "
+            "Covers direct and indirect prompt-injection defense, least-privilege tool containment, "
+            "multi-agent delegation attenuation, network egress restriction, output filtering, "
+            "and secret access and scanning controls."
+        ),
+        "policies": [
+            # ASI01 — Agent Goal Hijack / Direct & Indirect Prompt Injection
+            {
+                "name": "OWASP Agentic (ASI01): Prompt & Indirect Injection Defense",
+                "policy_type": "prompt_injection",
+                "enforcement": "enforce",
+                "priority": 95,
+                "config": {
+                    "scan_user_input": True,
+                    "scan_tool_outputs": True,
+                    "scan_rag_context": True,
+                    "sensitivity": "high",
+                    "pattern_categories": ["jailbreak", "override", "delimiter", "indirect"],
+                    "custom_patterns": [],
+                    "disabled_patterns": [],
+                    "action_on_detect": "block",
+                },
+            },
+            # ASI02 — Tool Misuse & Exploitation (least-privilege tool containment)
+            {
+                "name": "OWASP Agentic (ASI02): Tool Containment & Least Privilege",
+                "policy_type": "tool_permission",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "allowed_tools": [],
+                    "denied_tools": ["shell", "sudo", "eval", "exec"],
+                    "requires_approval": [
+                        "delete_file",
+                        "delete_database",
+                        "send_email",
+                        "http_request",
+                    ],
+                    "tool_configs": {},
+                },
+            },
+            # ASI03 / ASI07 — Identity & Privilege Abuse / Insecure Inter-Agent Delegation
+            {
+                "name": "OWASP Agentic (ASI03/ASI07): Multi-Agent Delegation Attenuation",
+                "policy_type": "agent_delegation",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "max_delegation_depth": 3,
+                    "require_signed_delegation_token": True,
+                    "child_cannot_exceed_parent_trust": True,
+                    "allowed_parent_agents": [],
+                    "blocked_parent_agents": [],
+                    "trust_level_degradation": 1,
+                    "min_trust_level": "restricted",
+                },
+            },
+            # ASI05 — Unexpected Code Execution / Network Egress Restriction
+            {
+                "name": "OWASP Agentic (ASI05): Network Egress Restriction",
+                "policy_type": "network_policy",
+                "enforcement": "enforce",
+                "priority": 85,
+                "config": {
+                    "allowed_domains": [],
+                    "blocked_domains": ["169.254.169.254", "metadata.google.internal"],
+                    "allow_outbound": True,
+                    "block_public_internet": False,
+                },
+            },
+            # ASI04 / ASI06 — Output Filtering & Secret Scanning
+            {
+                "name": "OWASP Agentic (ASI04/ASI06): Output & Secret Scanning Filter",
+                "policy_type": "output_filter",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "block_pii": True,
+                    "block_secrets": True,
+                    "max_severity": "medium",
+                    "blocked_patterns": [],
+                    "filter_code_blocks": False,
+                },
+            },
+            # ASI03 — Secret Access Containment
+            {
+                "name": "OWASP Agentic (ASI03): Secret Access Containment",
+                "policy_type": "secret_access",
+                "enforcement": "enforce",
+                "priority": 85,
+                "config": {
+                    "allowed_bundles": [],
+                    "denied_providers": [],
+                },
+            },
+        ],
+    },
+
+    "eu_ai_act_annex_iii": {
+        "name": "eu_ai_act_annex_iii",
+        "display_name": "EU AI Act High-Risk Annex III Addendum",
+        "version": "2026-08",
+        "description": (
+            "Addendum policies for EU AI Act Annex III high-risk AI systems "
+            "(biometrics, critical infrastructure, education, employment, essential services, "
+            "and law enforcement). Enforces mandatory human-in-the-loop oversight, strict "
+            "PII and biometric filtering, comprehensive audit trails, and model provenance "
+            "restriction."
+        ),
+        "policies": [
+            # Art. 14 — Mandatory human-in-the-loop oversight
+            {
+                "name": "EU AI Act Annex III: Mandatory Human-in-the-Loop Oversight",
+                "policy_type": "human_oversight",
+                "enforcement": "enforce",
+                "priority": 95,
+                "config": {
+                    "require_approval_for": ["high_cost", "sensitive_data", "external_calls"],
+                    "approval_timeout_seconds": 300,
+                    "auto_approve_below_cost_usd": 0.0,
+                },
+            },
+            # Art. 10 — Strict PII and biometric output filtering
+            {
+                "name": "EU AI Act Annex III: Strict PII & Biometric Filter",
+                "policy_type": "output_filter",
+                "enforcement": "enforce",
+                "priority": 95,
+                "config": {
+                    "block_pii": True,
+                    "block_secrets": True,
+                    "max_severity": "low",
+                    "blocked_patterns": [
+                        r"\b\d{3}-\d{2}-\d{4}\b",
+                        r"\b[A-Z]{2}\d{2}\s?(?:\d{4}\s?){3,6}\d{1,4}\b",
+                        r"\b(?:BIOMETRIC|FACEPRINT|VOICEPRINT|FINGERPRINT)[\s:#-]*[A-Za-z0-9_-]{6,}\b",
+                    ],
+                    "filter_code_blocks": False,
+                },
+            },
+            # Art. 10 — Biometric and special-category data access restriction
+            {
+                "name": "EU AI Act Annex III: Biometric Data Access Control",
+                "policy_type": "data_access",
+                "enforcement": "enforce",
+                "priority": 85,
+                "config": {
+                    "allowed_datasources": [],
+                    "blocked_datasources": ["biometric_templates", "special_category_data"],
+                    "pii_allowed": False,
+                    "require_encryption": True,
+                    "blocked_tables": ["biometric_templates", "special_category_data"],
+                },
+            },
+            # Art. 12 — Comprehensive high-risk audit trail (10-year retention)
+            {
+                "name": "EU AI Act Annex III: Comprehensive Audit Trail",
+                "policy_type": "audit_policy",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "required_fields": ["user_id", "action", "model"],
+                    "required_for_actions": ["llm:invoke", "tool_call", "data_access"],
+                    "log_all_prompts": True,
+                    "log_all_responses": True,
+                    "log_tool_calls": True,
+                    "retention_days": 3650,  # 10 years for Annex III high-risk systems
+                },
+            },
+            # Art. 11 / Art. 15 — Model provenance restriction
+            {
+                "name": "EU AI Act Annex III: Model Provenance Restriction",
+                "policy_type": "model_restriction",
+                "enforcement": "enforce",
+                "priority": 90,
+                "config": {
+                    "allowed_models": [],
+                    "allowed_providers": [],
+                    "blocked_models": [],
+                    "blocked_providers": [],
+                },
+            },
+        ],
+    },
 }
 
 

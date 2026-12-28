@@ -226,6 +226,53 @@ jobs:
         working-directory: gateway
         run: go test -race ./...
 
+  security-scan:
+    name: Security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Python vulnerability scan (pip-audit)
+        working-directory: backend
+        continue-on-error: true
+        run: |
+          mkdir -p ../security-reports
+          rc=0
+          pip-audit -r requirements.txt --format cyclonedx-json --output ../security-reports/pip-audit-cyclonedx.json || rc=$?
+          pip-audit -r requirements.txt || rc=$?
+          exit "$rc"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.22'
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Go vulnerability scan (govulncheck)
+        working-directory: gateway
+        continue-on-error: true
+        run: |
+          mkdir -p ../security-reports
+          rc=0
+          govulncheck -format json ./... > ../security-reports/govulncheck.json || rc=$?
+          govulncheck ./... || rc=$?
+          exit "$rc"
+
+      - name: Upload security scan reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zentinelle-security-reports-${{ github.run_id }}
+          path: security-reports/
+
   sdk:
     name: SDK contracts
     runs-on: ubuntu-latest
