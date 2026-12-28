@@ -100,3 +100,12 @@ export function ZentinelleAssistantProvider({
 export function AssistantBubble() {
   return <ZentinelleAgent mode="bubble" />;
 }
+
+/** The right-rail docked assistant inside ZentinelleShell. */
+export function AssistantDock() {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ZentinelleAgent mode="page" hideHeader className="min-h-0 flex-1" />
+    </div>
+  );
+}

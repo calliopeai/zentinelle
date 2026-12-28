@@ -23,6 +23,17 @@ function csrfToken(): Promise<string> {
   return pendingToken;
 }
 
+function handleUnauthorized(response: Response): Response {
+  if (
+    typeof window !== "undefined" &&
+    response.status === 401 &&
+    !window.location.pathname.startsWith("/auth/")
+  ) {
+    window.location.href = "/auth/login";
+  }
+  return response;
+}
+
 export const authenticatedFetch: typeof fetch = async (input, init = {}) => {
   const method = (
     init.method || (input instanceof Request ? input.method : "GET")
@@ -31,7 +42,9 @@ export const authenticatedFetch: typeof fetch = async (input, init = {}) => {
     typeof window === "undefined" ||
     ["GET", "HEAD", "OPTIONS"].includes(method)
   ) {
-    return fetch(input, { credentials: "include", ...init });
+    return handleUnauthorized(
+      await fetch(input, { credentials: "include", ...init }),
+    );
   }
   const url = new URL(
     input instanceof Request ? input.url : String(input),
@@ -45,5 +58,7 @@ export const authenticatedFetch: typeof fetch = async (input, init = {}) => {
   );
   new Headers(init.headers).forEach((value, key) => headers.set(key, value));
   headers.set("X-CSRFToken", await csrfToken());
-  return fetch(input, { ...init, credentials: "include", headers });
+  return handleUnauthorized(
+    await fetch(input, { ...init, credentials: "include", headers }),
+  );
 };
