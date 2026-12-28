@@ -1,0 +1,298 @@
+# Default values for zentinelle.
+# This is a YAML-formatted file.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Global image pull secrets
+imagePullSecrets: []
+
+# Existing Kubernetes Secret containing sensitive configuration keys:
+#   SECRET_KEY, ZENTINELLE_SECRET_KEY, ZENTINELLE_BOOTSTRAP_SECRET,
+#   DATABASE_URL, REDIS_URL, ZENTINELLE_METRICS_TOKEN,
+#   ZENTINELLE_GATEWAY_CREDENTIAL, CLICKHOUSE_PASSWORD
+# When set, templates/secret.yaml is not rendered.
+existingSecret: ""
+
+# Inline secret values (only used when existingSecret is empty).
+# Override all placeholder values in production or use existingSecret.
+secrets:
+  djangoSecretKey: "change-me-django-secret-key"
+  zentinelleSecretKey: "change-me-fernet-key"
+  bootstrapSecret: "change-me-bootstrap-secret"
+  metricsToken: ""
+  gatewayCredential: ""
+
+# External PostgreSQL connection
+postgresql:
+  url: "postgresql://zentinelle:changeme@postgres:5432/zentinelle"
+
+# External Redis connection
+redis:
+  url: "redis://redis:6379/0"
+
+# External Temporal server address for background workflows
+temporal:
+  address: "temporal:7233"
+
+# Optional ClickHouse analytics backend
+clickhouse:
+  enabled: false
+  host: "clickhouse"
+  port: 8123
+  database: "zentinelle"
+  user: "default"
+  password: ""
+
+# Global application settings
+config:
+  authMode: "local"
+  allowedHosts: "*"
+  contentCaptureMode: "metadata"
+  metricsPublic: false
+  numProxies: "1"
+
+# Backend (Django / Gunicorn control plane API)
+backend:
+  replicaCount: 2
+  image:
+    repository: calliopeai/zentinelle-backend
+    tag: ""
+    pullPolicy: IfNotPresent
+  command:
+    - gunicorn
+    - config.wsgi:application
+    - --bind
+    - 0.0.0.0:8000
+    - --workers
+    - "2"
+    - --timeout
+    - "120"
+  service:
+    type: ClusterIP
+    port: 8000
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  livenessProbe:
+    path: /api/zentinelle/v1/health
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    timeoutSeconds: 5
+  readinessProbe:
+    path: /api/zentinelle/v1/ready
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Frontend (Next.js operator portal UI)
+frontend:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: calliopeai/zentinelle-frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 3002
+  publicApiUrl: ""
+  publicGqlUrl: ""
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  livenessProbe:
+    path: /
+    initialDelaySeconds: 10
+    periodSeconds: 20
+    timeoutSeconds: 5
+  readinessProbe:
+    path: /
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Runtime Policy Gateway (Go LLM/tool proxy)
+gateway:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: calliopeai/zentinelle-gateway
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8742
+  failOpen: false
+  logInteractions: false
+  clusterId: ""
+  tenantId: ""
+  terminationGracePeriodSeconds: 40
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  livenessProbe:
+    path: /health
+    initialDelaySeconds: 10
+    periodSeconds: 20
+    timeoutSeconds: 3
+  readinessProbe:
+    path: /ready
+    initialDelaySeconds: 2
+    periodSeconds: 10
+    timeoutSeconds: 3
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Temporal background worker
+worker:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: calliopeai/zentinelle-backend
+    tag: ""
+    pullPolicy: IfNotPresent
+  command:
+    - python
+    - manage.py
+    - temporal_worker
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Kubernetes Ingress
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: zentinelle.example.com
+  tls: []
+  #  - secretName: zentinelle-tls
+  #    hosts:
+  #      - zentinelle.example.com
+
+# HorizontalPodAutoscaler (autoscaling/v2)
+hpa:
+  enabled: false
+  backend:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  gateway:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+  frontend:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+
+# Optional KEDA ScaledObject (keda.sh/v1alpha1) for event-driven autoscaling
+keda:
+  enabled: false
+  pollingInterval: 30
+  cooldownPeriod: 300
+  worker:
+    minReplicaCount: 1
+    maxReplicaCount: 10
+    triggers: []
+    # Example trigger:
+    # - type: redis
+    #   metadata:
+    #     address: redis:6379
+    #     listName: zentinelle:events
+    #     listLength: "100"
+
+# Prometheus Operator ServiceMonitor (monitoring.coreos.com/v1)
+serviceMonitor:
+  enabled: false
+  namespace: ""
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+  backend:
+    enabled: true
+    path: /api/zentinelle/v1/metrics
+    useBearerTokenSecret: true
+  gateway:
+    enabled: true
+    path: /metrics

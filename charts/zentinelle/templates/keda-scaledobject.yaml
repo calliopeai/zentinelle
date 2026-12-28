@@ -1,0 +1,18 @@
+{{- if and .Values.keda.enabled .Values.worker.enabled .Values.keda.worker.triggers }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "zentinelle.fullname" . }}-worker
+  labels:
+    {{- include "zentinelle.labels" . | nindent 4 }}
+    {{- include "zentinelle.selectorLabels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "zentinelle.fullname" . }}-worker
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
+  minReplicaCount: {{ .Values.keda.worker.minReplicaCount }}
+  maxReplicaCount: {{ .Values.keda.worker.maxReplicaCount }}
+  triggers:
+    {{- toYaml .Values.keda.worker.triggers | nindent 4 }}
+{{- end }}

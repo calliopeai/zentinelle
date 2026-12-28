@@ -134,6 +134,7 @@ from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
                                                     LLMProviderKeysView)
+from zentinelle.api.views.metrics import PrometheusMetricsView
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.otlp import OtlpTracesView
 from zentinelle.api.views.pseudonymize import (PseudonymizeRestoreView,
@@ -150,6 +151,7 @@ urlpatterns = [
     # Platform health (Kubernetes probes)
     path('health', HealthView.as_view(), name='health'),
     path('ready', ReadyView.as_view(), name='ready'),
+    path('metrics', PrometheusMetricsView.as_view(), name='prometheus-metrics'),
     path('telemetry/health', TelemetryDeliveryHealthView.as_view(), name='telemetry-health'),
 
     # Portal auth (session-based, httpOnly cookies)
