@@ -73,10 +73,10 @@ class SafetySettingsEvaluator(BasePolicyEvaluator):
 
         if block_none_disabled:
             for cat, thresh in settings_map.items():
-                if thresh == 'BLOCK_NONE':
+                if thresh in ('BLOCK_NONE', 'OFF'):
                     return PolicyResult(
                         passed=False,
-                        message=f'Safety setting BLOCK_NONE is not allowed for {cat}',
+                        message=f'Safety setting {thresh} is not allowed for {cat}',
                     )
 
         for cat, min_thresh in min_thresholds.items():
@@ -85,7 +85,7 @@ class SafetySettingsEvaluator(BasePolicyEvaluator):
                 continue
 
             min_rank = THRESHOLD_RANK.get(min_thresh, 2)
-            agent_rank = THRESHOLD_RANK.get(agent_thresh, 2)
+            agent_rank = 0 if agent_thresh == 'OFF' else THRESHOLD_RANK.get(agent_thresh, 0)
 
             if agent_rank < min_rank:
                 return PolicyResult(

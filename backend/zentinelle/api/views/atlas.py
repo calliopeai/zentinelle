@@ -16,7 +16,8 @@ class AtlasControlMapView(APIView):
     permission_classes = [PortalAdminAccess]
 
     def get(self, request):
-        mapping_path = Path(settings.BASE_DIR).parent / 'docs' / 'atlas-guardrails.json'
+        packaged = Path(__file__).resolve().parent.parent.parent / 'data' / 'atlas-guardrails.json'
+        mapping_path = packaged if packaged.exists() else Path(settings.BASE_DIR).parent / 'docs' / 'atlas-guardrails.json'
         with mapping_path.open(encoding='utf-8') as source:
             mapping = json.load(source)
         tenant_id = get_request_tenant_id(request.user) or ''

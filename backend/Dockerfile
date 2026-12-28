@@ -26,10 +26,15 @@ RUN chmod +x /app/entrypoint.sh
 
 RUN python manage.py collectstatic --noinput 2>/dev/null || true
 
+RUN useradd --system --uid 10001 --no-create-home zentinelle \
+    && chown -R zentinelle:zentinelle /app
+
 # The release this image is, passed by build-publish.yml (1.4.0, main-abc1234).
 # Last, so a new version does not rebuild the layers above.
 ARG VERSION=""
 ENV ZENTINELLE_VERSION=${VERSION}
+
+USER zentinelle
 
 EXPOSE 8000
 

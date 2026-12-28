@@ -1,4 +1,4 @@
-FROM golang:1.22-bookworm AS build
+FROM golang:1.24-bookworm AS build
 
 # The version the gateway reports in its startup log and cluster heartbeat.
 ARG VERSION=dev
@@ -15,9 +15,12 @@ FROM debian:bookworm-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home gateway
 
 COPY --from=build /gateway /gateway
+
+USER gateway
 
 EXPOSE 8742
 

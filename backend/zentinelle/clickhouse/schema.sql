@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS audit_events (
     event_id         UUID,
     event_type       LowCardinality(String),
     event_category   LowCardinality(String),  -- 'audit_log' or 'agent_event'
-    organization_id  UUID,
-    user_id          Nullable(UUID),
+    organization_id  String,
+    user_id          Nullable(String),
     agent_id         Nullable(String),         -- AgentEndpoint.agent_id (slug)
     action           LowCardinality(String),
     resource_type    LowCardinality(String),
@@ -41,7 +41,7 @@ SETTINGS index_granularity = 8192;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS audit_events_hourly_counts (
     hour             DateTime,
-    organization_id  UUID,
+    organization_id  String,
     event_type       LowCardinality(String),
     event_category   LowCardinality(String),
     event_count      UInt64
@@ -69,7 +69,7 @@ GROUP BY hour, organization_id, event_type, event_category;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS audit_events_agent_daily (
     day              Date,
-    organization_id  UUID,
+    organization_id  String,
     agent_id         String,
     event_type       LowCardinality(String),
     event_count      UInt64
@@ -98,7 +98,7 @@ GROUP BY day, organization_id, agent_id, event_type;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS audit_events_org_daily (
     day              Date,
-    organization_id  UUID,
+    organization_id  String,
     event_category   LowCardinality(String),
     event_count      UInt64
 )

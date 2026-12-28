@@ -43,6 +43,8 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 85,
                 "config": {
+                    "required_fields": ["user_id", "action", "model"],
+                    "required_for_actions": ["llm:invoke", "tool_call", "data_access"],
                     "log_all_prompts": True,
                     "log_all_responses": True,
                     "log_tool_calls": True,
@@ -55,6 +57,7 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 80,
                 "config": {
+                    "max_session_duration_minutes": 480,
                     "max_session_duration_hours": 8,
                     "idle_timeout_minutes": 15,
                     "require_mfa": True,
@@ -66,6 +69,7 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 75,
                 "config": {
+                    "retention_days": 2555,
                     "event_retention_days": 2555,
                     "audit_log_retention_days": 2555,
                     "auto_delete_user_data": False,
@@ -77,8 +81,10 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 85,
                 "config": {
-                    "allowed_databases": [],
-                    "read_only_databases": [],
+                    "allowed_datasources": [],
+                    "blocked_datasources": ["phi_raw", "patient_records"],
+                    "pii_allowed": False,
+                    "require_encryption": True,
                     "blocked_tables": ["phi_raw", "patient_records"],
                 },
             },
@@ -101,6 +107,8 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 85,
                 "config": {
+                    "required_fields": ["user_id", "action"],
+                    "required_for_actions": ["llm:invoke", "tool_call"],
                     "log_all_prompts": True,
                     "log_all_responses": True,
                     "log_tool_calls": True,
@@ -113,9 +121,9 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 80,
                 "config": {
-                    "allowed_outbound_domains": [],
-                    "blocked_outbound_domains": [],
-                    "block_public_internet": False,
+                    "allowed_domains": [],
+                    "blocked_domains": [],
+                    "allow_outbound": True,
                 },
             },
             {
@@ -124,6 +132,7 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 75,
                 "config": {
+                    "max_session_duration_minutes": 720,
                     "max_session_duration_hours": 12,
                     "idle_timeout_minutes": 30,
                     "require_mfa": True,
@@ -184,6 +193,8 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 85,
                 "config": {
+                    "retention_days": 365,
+                    "anonymize_after_days": 365,
                     "event_retention_days": 365,
                     "audit_log_retention_days": 730,
                     "auto_delete_user_data": True,
@@ -195,6 +206,8 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 80,
                 "config": {
+                    "required_fields": ["user_id", "action"],
+                    "required_for_actions": ["llm:invoke", "tool_call", "data_access"],
                     "log_all_prompts": True,
                     "log_all_responses": False,
                     "log_tool_calls": True,
@@ -207,6 +220,7 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 70,
                 "config": {
+                    "max_session_duration_minutes": 1440,
                     "max_session_duration_hours": 24,
                     "idle_timeout_minutes": 60,
                     "require_mfa": False,
@@ -218,8 +232,9 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 75,
                 "config": {
-                    "allowed_databases": [],
-                    "read_only_databases": [],
+                    "allowed_datasources": [],
+                    "blocked_datasources": ["personal_data_raw", "user_profiles"],
+                    "pii_allowed": False,
                     "blocked_tables": ["personal_data_raw", "user_profiles"],
                 },
             },
@@ -238,14 +253,12 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
         "policies": [
             {
                 "name": "EU AI Act: Human Oversight",
-                "policy_type": "ai_guardrail",
+                "policy_type": "human_oversight",
                 "enforcement": "enforce",
                 "priority": 95,
                 "config": {
-                    "blocked_topics": [],
-                    "pii_redaction": True,
-                    "toxicity_threshold": 0.7,
-                    "prompt_injection_detection": True,
+                    "require_approval_for": ["high_cost", "sensitive_data", "external_api"],
+                    "approval_timeout_seconds": 300,
                 },
             },
             {
@@ -254,6 +267,8 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 90,
                 "config": {
+                    "required_fields": ["user_id", "action", "model"],
+                    "required_for_actions": ["llm:invoke", "tool_call"],
                     "log_all_prompts": True,
                     "log_all_responses": True,
                     "log_tool_calls": True,
@@ -279,6 +294,7 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "enforce",
                 "priority": 80,
                 "config": {
+                    "retention_days": 3650,
                     "event_retention_days": 3650,
                     "audit_log_retention_days": 3650,
                     "auto_delete_user_data": False,
@@ -290,9 +306,9 @@ COMPLIANCE_PACKS: Dict[str, dict] = {
                 "enforcement": "audit",
                 "priority": 70,
                 "config": {
-                    "allowed_outbound_domains": [],
-                    "blocked_outbound_domains": [],
-                    "block_public_internet": False,
+                    "allowed_domains": [],
+                    "blocked_domains": [],
+                    "allow_outbound": True,
                 },
             },
         ],

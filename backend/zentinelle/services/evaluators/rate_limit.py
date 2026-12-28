@@ -75,11 +75,14 @@ class RateLimitEvaluator(BasePolicyEvaluator):
                 return result
             warnings.extend(result.warnings)
 
-        # Check daily token limit (for AI requests)
-        if action == 'ai_request':
+        # Check daily token limit (for AI requests across all canonical action names)
+        if action in ('ai_request', 'llm:invoke', 'model_request'):
             tokens_limit = config.get('tokens_per_day')
             # A negative count would wind the daily counter back.
-            tokens_requested = max(0, int(context.get('tokens', 0)))
+            raw_tokens = context.get('tokens')
+            if raw_tokens is None:
+                raw_tokens = context.get('input_tokens', 0)
+            tokens_requested = max(0, int(raw_tokens or 0))
 
             if tokens_limit is not None:
                 result = self._check_token_limit(

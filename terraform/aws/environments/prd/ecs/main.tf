@@ -630,6 +630,7 @@ resource "aws_ecs_task_definition" "backend" {
     secrets = [
       { name = "POSTGRES_PASSWORD", valueFrom = "${var.db_credentials_arn}:password::" },
       { name = "SECRET_KEY", valueFrom = "${var.app_secrets_arn}:SECRET_KEY::" },
+      { name = "ZENTINELLE_SECRET_KEY", valueFrom = "${var.app_secrets_arn}:ZENTINELLE_SECRET_KEY::" },
       { name = "ZENTINELLE_BOOTSTRAP_SECRET", valueFrom = "${var.app_secrets_arn}:ZENTINELLE_BOOTSTRAP_SECRET::" },
     ]
     logConfiguration = {
@@ -641,7 +642,7 @@ resource "aws_ecs_task_definition" "backend" {
       }
     }
     healthCheck = {
-      command     = ["CMD-SHELL", "curl -f http://localhost:8000/api/zentinelle/v1/health || exit 1"]
+      command     = ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/zentinelle/v1/health', timeout=3)\" || exit 1"]
       interval    = 30
       timeout     = 5
       retries     = 3
@@ -774,8 +775,8 @@ resource "aws_ecs_task_definition" "frontend" {
     portMappings = [{ containerPort = 3002, hostPort = 3002, protocol = "tcp" }]
     environment = [
       { name = "ENVIRONMENT", value = var.env },
-      { name = "NEXT_PUBLIC_GQL_URL", value = "https://${var.domain}/graphql" },
-      { name = "NEXT_PUBLIC_API_URL", value = "https://${var.domain}/api" },
+      { name = "NEXT_PUBLIC_GQL_URL", value = "https://${var.domain}/gql/zentinelle/" },
+      { name = "NEXT_PUBLIC_API_URL", value = "https://${var.domain}/api/zentinelle/v1" },
       { name = "PORT", value = "3002" },
     ]
     logConfiguration = {
@@ -787,7 +788,7 @@ resource "aws_ecs_task_definition" "frontend" {
       }
     }
     healthCheck = {
-      command     = ["CMD-SHELL", "curl -f http://localhost:3002/ || exit 1"]
+      command     = ["CMD-SHELL", "node -e \"fetch('http://localhost:3002/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval    = 30
       timeout     = 5
       retries     = 3

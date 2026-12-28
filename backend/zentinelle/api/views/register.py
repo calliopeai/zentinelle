@@ -164,7 +164,11 @@ class RegisterView(APIView):
             existing.api_key_hash = key_hash
             existing.api_key_prefix = key_prefix
             existing.capabilities = data.get('capabilities', existing.capabilities)
-            existing.metadata = metadata
+            preserved_containment = (existing.metadata or {}).get('containment')
+            merged_metadata = dict(metadata or {})
+            if preserved_containment is not None and 'containment' not in merged_metadata:
+                merged_metadata['containment'] = preserved_containment
+            existing.metadata = merged_metadata
             existing.health = AgentEndpoint.Health.UNKNOWN
             # Named fields only: a full save would write back the status read
             # before the key was minted, and so undo a suspend that landed
