@@ -118,6 +118,30 @@ export const TransitionRefused: S = {
   },
 };
 
+export const RejectRefused: S = {
+  render: () => (
+    <Story
+      openId="chg-7f3c2a91"
+      onTransition={fn(async () => {
+        throw new globalThis.Error(
+          "Cannot reject change set: already promoted",
+        );
+      })}
+    />
+  ),
+  play: async () => {
+    const body = within(document.body);
+    await userEvent.click(await body.findByRole("button", { name: "Reject" }));
+    const confirmButtons = await body.findAllByRole("button", {
+      name: "Reject",
+    });
+    await userEvent.click(confirmButtons[confirmButtons.length - 1]);
+    await expect(await body.findByRole("alert")).toHaveTextContent(
+      "Cannot reject change set",
+    );
+  },
+};
+
 export const LongData: S = {
   render: () => (
     <Story

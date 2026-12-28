@@ -1,19 +1,47 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
-import { OVERVIEW_NOW, overviewMocks } from "../../storybook/fixtures/overview";
+import {
+  OVERVIEW_NOW,
+  degradedFleetEffectiveness,
+  fleetEffectiveness,
+  overviewMocks,
+} from "../../storybook/fixtures/overview";
 import { ShellStory } from "../../storybook/ShellStory";
-import { OverviewConnected } from "./OverviewConnected";
+import {
+  OverviewConnected,
+  type OverviewRestClient,
+} from "./OverviewConnected";
+
+const quietRest: OverviewRestClient = {
+  effectiveness: async () => null,
+  pendingApprovals: async () => null,
+};
+
+const fullRest: OverviewRestClient = {
+  effectiveness: async () => fleetEffectiveness,
+  pendingApprovals: async () => 5,
+};
+
+const failingRest: OverviewRestClient = {
+  effectiveness: async () => {
+    throw new Error("Effectiveness service unavailable");
+  },
+  pendingApprovals: async () => {
+    throw new Error("Approvals service unavailable");
+  },
+};
 
 /**
  * The Overview on the app's own hooks, answered by mocks of the operations
- * it sends: DashboardStats, GetRiskStats and ComplianceAlerts.
+ * it sends: DashboardStats, GetRiskStats, ComplianceAlerts, plus the
+ * best-effort REST reads (effectiveness and pending approvals).
  */
 const meta = {
   title: "Screens/Overview/OverviewConnected",
   component: OverviewConnected,
   parameters: { layout: "fullscreen" },
-  args: { canMutate: true, now: OVERVIEW_NOW },
+  args: { canMutate: true, now: OVERVIEW_NOW, client: quietRest },
   decorators: [
     (Story) => (
       <ShellStory path="/dashboard" role="operator" defaultAssistantHidden>
@@ -67,6 +95,51 @@ export const PartialError: Story = {
   play: async ({ canvasElement }) => {
     await expect(
       await within(canvasElement).findByText("Some signals could not be read"),
+    ).toBeInTheDocument();
+  },
+};
+
+/** REST effectiveness and pending approvals land alongside GraphQL. */
+export const WithRestSignals: Story = {
+  parameters: { graphql: { mocks: overviewMocks.full } },
+  args: { client: fullRest },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("91.4 / 100")).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole("link", {
+        name: "5 actions waiting for approval",
+      }),
+    ).toHaveAttribute("href", "/agents/approvals");
+  },
+};
+
+/** Secondary REST failures degrade silently so Overview still renders. */
+export const RestFailureGraceful: Story = {
+  parameters: { graphql: { mocks: overviewMocks.full } },
+  args: { client: failingRest },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("link", { name: "3 open alerts" }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const WithThrashingWarning: Story = {
+  parameters: { graphql: { mocks: overviewMocks.full } },
+  args: {
+    client: {
+      effectiveness: async () => degradedFleetEffectiveness,
+      pendingApprovals: async () => 2,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("link", {
+        name: "2 thrashing sessions detected",
+      }),
     ).toBeInTheDocument();
   },
 };

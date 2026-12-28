@@ -10,7 +10,7 @@ import {
   type StatusTone,
   Stat,
 } from "@calliopelabs/ui";
-import { CoinsIcon, RefreshCwIcon } from "lucide-react";
+import { CoinsIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { SelectField } from "../../shared/SelectField";
@@ -18,6 +18,7 @@ import { formatCount, formatUsd } from "../../shared/figures";
 import { useListController } from "../../shared/list-controller";
 import {
   BUDGET_POLICIES_HREF,
+  NEW_BUDGET_POLICY_HREF,
   type ShowbackEntry,
   type ShowbackGroup,
   type ShowbackReport,
@@ -66,8 +67,22 @@ export function BudgetsScreen({
   const t = useTranslations("models.budgetsScreen");
   const { usageTabs } = useModelsFrame();
   const { Link } = useUI();
+  const canMutate = capabilities.includes("mutate");
   const entries = report?.entries ?? [];
+  const totalRequests = entries.reduce((s, e) => s + e.requests, 0);
   const pending = entries.reduce((s, e) => s + e.unreconciled_requests, 0);
+  const reconciledRequests = Math.max(0, totalRequests - pending);
+  const reconciledPct =
+    totalRequests > 0
+      ? Math.round((reconciledRequests / totalRequests) * 100)
+      : 100;
+  const totalCommitted =
+    report?.totals.committed_usd ??
+    entries.reduce((s, e) => s + e.committed_usd, 0);
+  const reportedRatioPct =
+    report?.totals.actual_usd != null && totalCommitted > 0
+      ? Math.round((report.totals.actual_usd / totalCommitted) * 100)
+      : null;
   const anomalies = entries.filter((e) => e.anomaly).length;
   const groupLabel =
     SHOWBACK_GROUPS.find((g) => g.value === group)?.label ?? group;
@@ -129,6 +144,46 @@ export function BudgetsScreen({
         ),
     },
     {
+      id: "share",
+      header: t("spendShare"),
+      width: "w-36",
+      cell: (e) => {
+        const pct =
+          totalCommitted > 0
+            ? Math.min(
+                100,
+                Math.round((e.committed_usd / totalCommitted) * 100),
+              )
+            : 0;
+        const barColor =
+          e.status === "anomaly"
+            ? "bg-danger-fg"
+            : e.status === "unreconciled"
+              ? "bg-warning-fg"
+              : "bg-primary";
+        return (
+          <div className="flex items-center gap-2">
+            <div
+              role="progressbar"
+              aria-label={t("spendShare")}
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+            >
+              <div
+                className={`h-full rounded-full ${barColor}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <span className="w-9 text-right font-mono text-xs tabular-nums text-muted-foreground">
+              {pct}%
+            </span>
+          </div>
+        );
+      },
+    },
+    {
       id: "status",
       header: t("status"),
       width: "w-32",
@@ -148,9 +203,19 @@ export function BudgetsScreen({
       tabs={usageTabs("budgets")}
       tabsLabel={t("usageTabs")}
       primaryAction={
-        <Button asChild size="sm" variant="outline">
-          <Link href={BUDGET_POLICIES_HREF}>{t("budgetPolicies")}</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={BUDGET_POLICIES_HREF}>{t("budgetPolicies")}</Link>
+          </Button>
+          {canMutate && (
+            <Button asChild size="sm">
+              <Link href={NEW_BUDGET_POLICY_HREF}>
+                <PlusIcon aria-hidden />
+                {t("newBudgetPolicy")}
+              </Link>
+            </Button>
+          )}
+        </div>
       }
       filters={
         <div className="flex flex-wrap items-center gap-3">
@@ -208,6 +273,47 @@ export function BudgetsScreen({
             hint={t("reportedSpendDiffersFromCommitted")}
             loading={waiting}
           />
+        </div>
+      )}
+      {!error && report && entries.length > 0 && (
+        <div className="rounded-lg border border-border bg-card p-3">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-foreground">
+              {t("reconciliationHealth")}
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {t("reconciledSummary", {
+                percent: reconciledPct,
+                reconciled: formatCount(reconciledRequests, locale),
+                total: formatCount(totalRequests, locale),
+              })}
+              {reportedRatioPct !== null && (
+                <>
+                  {" · "}
+                  {t("providerVariance", { percent: reportedRatioPct })}
+                </>
+              )}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={t("reconciliationHealth")}
+            aria-valuenow={reconciledPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={`h-full rounded-full ${
+                anomalies > 0
+                  ? "bg-danger-fg"
+                  : reconciledPct < 95
+                    ? "bg-warning-fg"
+                    : "bg-primary"
+              }`}
+              style={{ width: `${reconciledPct}%` }}
+            />
+          </div>
         </div>
       )}
       <DataTable

@@ -44,3 +44,4 @@ export interface ShowbackReport {
 }
 
 export const BUDGET_POLICIES_HREF = "/policies?type=budget_limit";
+export const NEW_BUDGET_POLICY_HREF = "/policies/create?type=budget_limit";
