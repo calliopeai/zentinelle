@@ -72,9 +72,29 @@ func CheckPolicy(ctx context.Context, cfg *Config, agentKey string, provider str
 		reqBody.Context["model"] = model
 	}
 
+	return evaluatePolicy(ctx, cfg, agentKey, reqBody, "policy")
+}
+
+// CheckActionPolicy evaluates an arbitrary action (such as MCP tool calls,
+// resource reads, or prompt fetches) against Zentinelle policies with the
+// same fail-closed guarantees as CheckPolicy.
+func CheckActionPolicy(ctx context.Context, cfg *Config, agentKey string, action string, reqCtx map[string]interface{}) PolicyResult {
+	ctxCopy := make(map[string]interface{}, len(reqCtx))
+	for k, v := range reqCtx {
+		ctxCopy[k] = v
+	}
+	reqBody := PolicyRequest{
+		AgentID: "",
+		Action:  action,
+		Context: ctxCopy,
+	}
+	return evaluatePolicy(ctx, cfg, agentKey, reqBody, "policy")
+}
+
+func evaluatePolicy(ctx context.Context, cfg *Config, agentKey string, reqBody PolicyRequest, label string) PolicyResult {
 	bodyBytes, err := json.Marshal(reqBody)
 	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to marshal policy request: %v", err))
+		return policyFallback(cfg, fmt.Sprintf("failed to marshal %s request: %v", label, err))
 	}
 
 	policyCtx, cancel := context.WithTimeout(ctx, cfg.PolicyTimeout)
@@ -83,7 +103,7 @@ func CheckPolicy(ctx context.Context, cfg *Config, agentKey string, provider str
 	url := cfg.ZentinelleURL + "/api/zentinelle/v1/evaluate"
 	req, err := http.NewRequestWithContext(policyCtx, http.MethodPost, url, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to create policy request: %v", err))
+		return policyFallback(cfg, fmt.Sprintf("failed to create %s request: %v", label, err))
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -92,18 +112,18 @@ func CheckPolicy(ctx context.Context, cfg *Config, agentKey string, provider str
 
 	resp, err := policyClient.Do(req)
 	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("policy check failed: %v", err))
+		return policyFallback(cfg, fmt.Sprintf("%s check failed: %v", label, err))
 	}
 	defer resp.Body.Close()
 
 	// Read response body with a reasonable limit
 	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20)) // 1MB max
 	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to read policy response: %v", err))
+		return policyFallback(cfg, fmt.Sprintf("failed to read %s response: %v", label, err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		result := policyFallback(cfg, fmt.Sprintf("policy check returned status %d", resp.StatusCode))
+		result := policyFallback(cfg, fmt.Sprintf("%s check returned status %d", label, resp.StatusCode))
 		if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError {
 			result.outcome = policyRefused
 		}
@@ -112,7 +132,7 @@ func CheckPolicy(ctx context.Context, cfg *Config, agentKey string, provider str
 
 	var result PolicyResult
 	if err := json.Unmarshal(respBody, &result); err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to parse policy response: %v", err))
+		return policyFallback(cfg, fmt.Sprintf("failed to parse %s response: %v", label, err))
 	}
 
 	result.outcome = policyDecided
@@ -158,50 +178,7 @@ func CheckOutputPolicy(ctx context.Context, cfg *Config, agentKey string, provid
 		reqBody.Context["request_id"] = requestID[0]
 	}
 
-	bodyBytes, err := json.Marshal(reqBody)
-	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to marshal output policy request: %v", err))
-	}
-
-	policyCtx, cancel := context.WithTimeout(ctx, cfg.PolicyTimeout)
-	defer cancel()
-
-	url := cfg.ZentinelleURL + "/api/zentinelle/v1/evaluate"
-	req, err := http.NewRequestWithContext(policyCtx, http.MethodPost, url, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to create output policy request: %v", err))
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Zentinelle-Key", agentKey)
-	cfg.ApplyIdentityHeaders(req)
-
-	resp, err := policyClient.Do(req)
-	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("output policy check failed: %v", err))
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to read output policy response: %v", err))
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		result := policyFallback(cfg, fmt.Sprintf("output policy check returned status %d", resp.StatusCode))
-		if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError {
-			result.outcome = policyRefused
-		}
-		return result
-	}
-
-	var result PolicyResult
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return policyFallback(cfg, fmt.Sprintf("failed to parse output policy response: %v", err))
-	}
-
-	result.outcome = policyDecided
-	return result
+	return evaluatePolicy(ctx, cfg, agentKey, reqBody, "output policy")
 }
 
 // policyErrorType reduces a failure to one of a few kinds. The message itself

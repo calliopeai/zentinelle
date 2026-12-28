@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -31,6 +32,16 @@ type Config struct {
 	// from provider-specific environment variables (VLLM_BASE_URL,
 	// OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, AZURE_OPENAI_ENDPOINT).
 	ProviderBaseURLs map[string]string
+
+	// MCPUpstreams maps MCP server names to their upstream JSON-RPC endpoint
+	// URLs, loaded from MCP_UPSTREAMS (JSON object or comma-separated name=url
+	// pairs) (#580).
+	MCPUpstreams map[string]string
+
+	// MCPStrictDigestPin rejects tools/list responses with HTTP 403 / JSON-RPC
+	// error -32004 when a server's canonicalized tool manifest SHA-256 digest
+	// changes after being pinned: MCP_STRICT_DIGEST_PIN, false by default.
+	MCPStrictDigestPin bool
 
 	// AllowEnvProviderKeys lets ProviderAPIKeys serve a request whose tenant
 	// has no stored key. Single-tenant only: an env key is one account's key,
@@ -215,6 +226,20 @@ func LoadConfig() (*Config, error) {
 	providerKeys := loadProviderKeys(os.Environ())
 	providerBaseURLs := loadProviderBaseURLs()
 
+	mcpUpstreams, err := parseMCPUpstreams(os.Getenv("MCP_UPSTREAMS"))
+	if err != nil {
+		return nil, err
+	}
+
+	mcpStrictDigestPin := false
+	if v := os.Getenv("MCP_STRICT_DIGEST_PIN"); v != "" {
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid MCP_STRICT_DIGEST_PIN value %q: %w", v, err)
+		}
+		mcpStrictDigestPin = parsed
+	}
+
 	// A gateway with nowhere to get a provider key would start cleanly and
 	// then refuse every request, which is the failure that looks like health.
 	if gatewayCredential == "" && !(allowEnvKeys && len(providerKeys) > 0) {
@@ -228,6 +253,8 @@ func LoadConfig() (*Config, error) {
 		ZentinelleURL:         zentinelleURL,
 		ProviderAPIKeys:       providerKeys,
 		ProviderBaseURLs:      providerBaseURLs,
+		MCPUpstreams:          mcpUpstreams,
+		MCPStrictDigestPin:    mcpStrictDigestPin,
 		AllowEnvProviderKeys:  allowEnvKeys,
 		GatewayCredential:     gatewayCredential,
 		GatewayCredentialFile: gatewayCredentialFile,
@@ -379,4 +406,57 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// parseMCPUpstreams parses MCP_UPSTREAMS from either a JSON object
+// (e.g. {"github":"https://mcp.github.example/mcp"}) or comma-separated
+// name=url pairs (e.g. github=https://mcp.github.example/mcp,postgres=http://pg-mcp:8080/mcp).
+func parseMCPUpstreams(raw string) (map[string]string, error) {
+	upstreams := map[string]string{}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return upstreams, nil
+	}
+
+	if strings.HasPrefix(trimmed, "{") {
+		var parsed map[string]string
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+			return nil, fmt.Errorf("invalid MCP_UPSTREAMS JSON: %w", err)
+		}
+		for name, rawURL := range parsed {
+			if err := addMCPUpstream(upstreams, name, rawURL); err != nil {
+				return nil, err
+			}
+		}
+		return upstreams, nil
+	}
+
+	for _, entry := range strings.Split(trimmed, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		name, rawURL, ok := strings.Cut(entry, "=")
+		if !ok {
+			return nil, fmt.Errorf("invalid MCP_UPSTREAMS entry %q: expected name=url", entry)
+		}
+		if err := addMCPUpstream(upstreams, name, rawURL); err != nil {
+			return nil, err
+		}
+	}
+	return upstreams, nil
+}
+
+func addMCPUpstream(upstreams map[string]string, name, rawURL string) error {
+	name = strings.TrimSpace(name)
+	rawURL = strings.TrimRight(strings.TrimSpace(rawURL), "/")
+	if name == "" || strings.ContainsAny(name, "/ \t\r\n") {
+		return fmt.Errorf("invalid MCP upstream name %q", name)
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("invalid MCP upstream URL %q for server %q", rawURL, name)
+	}
+	upstreams[name] = rawURL
+	return nil
 }

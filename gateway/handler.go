@@ -23,6 +23,7 @@ type Gateway struct {
 	keys       *providerKeyCache
 	credential *gatewayCredential
 	stats      *gatewayStats
+	mcpDigests *mcpDigestStore
 
 	// draining is set on SIGTERM: /ready fails from then on, so the load
 	// balancer stops sending this replica new requests while it finishes
@@ -37,6 +38,7 @@ func NewGateway(cfg *Config) *Gateway {
 		keys:       newProviderKeyCache(providerKeyCacheTTL, providerKeyCacheMaxEntries),
 		credential: newGatewayCredential(cfg.GatewayCredential, cfg.GatewayCredentialFile),
 		stats:      newGatewayStats(maxAgentsSeen),
+		mcpDigests: newMCPDigestStore(),
 		client: &http.Client{
 			// No global timeout — streaming responses can take minutes.
 			// Per-request timeouts are handled by context.
@@ -76,6 +78,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	atomic.AddInt64(&metricActiveConnections, 1)
 	defer atomic.AddInt64(&metricActiveConnections, -1)
 	g.stats.requests.Add(1)
+
+	if strings.HasPrefix(r.URL.Path, "/mcp/") {
+		g.handleMCPProxy(w, r)
+		return
+	}
 
 	g.handleProxy(w, r)
 }
