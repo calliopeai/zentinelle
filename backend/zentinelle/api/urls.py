@@ -125,6 +125,8 @@ from zentinelle.api.views.astrolift_reads import (AstroliftAuditView,
                                                   AstroliftPoliciesView,
                                                   AstroliftUsageView)
 from zentinelle.api.views.atlas import AtlasControlMapView
+from zentinelle.api.views.audit_integrity import (GdprDsarExportView,
+                                                  WormCheckpointView)
 from zentinelle.api.views.auth import (AuthConfigView, CSRFTokenView,
                                        LoginView, LogoutView, MeView)
 from zentinelle.api.views.delegation import DelegationIssueView
@@ -291,6 +293,8 @@ urlpatterns = [
 
     # Compliance export endpoints
     path('compliance/ai-bom', AIBomView.as_view(), name='compliance-ai-bom'),
+    path('compliance/worm-checkpoint', WormCheckpointView.as_view(), name='compliance-worm-checkpoint'),
+    path('compliance/dsar', GdprDsarExportView.as_view(), name='compliance-dsar'),
     path('export/violations.csv', ExportViolationsCSVView.as_view(), name='export-violations-csv'),
     path('export/compliance-report.csv', ExportComplianceReportCSVView.as_view(), name='export-compliance-csv'),
     path('export/summary.json', ComplianceReportSummaryView.as_view(), name='export-summary'),
