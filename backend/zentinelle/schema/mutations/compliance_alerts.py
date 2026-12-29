@@ -12,6 +12,8 @@ from graphql import GraphQLError
 from zentinelle.models import ComplianceAlert
 from zentinelle.schema.auth_helpers import user_has_org_access
 from zentinelle.schema.global_id import from_global_id
+from zentinelle.services.state_machines import (InvalidStateTransitionError,
+                                                validate_transition)
 
 
 def _decode_id(global_or_raw_id):
@@ -57,6 +59,11 @@ def acknowledge_compliance_alert(info: strawberry.types.Info, alert_id: strawber
     if not user_has_org_access(user, alert.tenant_id):
         raise GraphQLError("Access denied")
 
+    try:
+        validate_transition('compliance_alert', alert.status, ComplianceAlert.Status.ACKNOWLEDGED)
+    except InvalidStateTransitionError as exc:
+        raise GraphQLError(str(exc))
+
     alert.status = ComplianceAlert.Status.ACKNOWLEDGED
     # Who acted is stored as a user id string, as the REST alert views do.
     alert.acknowledged_by = str(user.pk)
@@ -79,6 +86,11 @@ def resolve_compliance_alert(info: strawberry.types.Info, alert_id: strawberry.I
 
     if not user_has_org_access(user, alert.tenant_id):
         raise GraphQLError("Access denied")
+
+    try:
+        validate_transition('compliance_alert', alert.status, ComplianceAlert.Status.RESOLVED)
+    except InvalidStateTransitionError as exc:
+        raise GraphQLError(str(exc))
 
     alert.status = ComplianceAlert.Status.RESOLVED
     alert.user_id = str(user.pk)
@@ -105,6 +117,11 @@ def dismiss_compliance_alert(info: strawberry.types.Info, alert_id: strawberry.I
 
     if not user_has_org_access(user, alert.tenant_id):
         raise GraphQLError("Access denied")
+
+    try:
+        validate_transition('compliance_alert', alert.status, ComplianceAlert.Status.FALSE_POSITIVE)
+    except InvalidStateTransitionError as exc:
+        raise GraphQLError(str(exc))
 
     alert.status = ComplianceAlert.Status.FALSE_POSITIVE
     alert.user_id = str(user.pk)
