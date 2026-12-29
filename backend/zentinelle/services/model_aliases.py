@@ -59,7 +59,7 @@ _VERTEX_RESOURCE_RE = re.compile(
 )
 
 # Trailing Bedrock version suffixes such as `-v1:0`, `-v2:0`, `:0`.
-_BEDROCK_VERSION_SUFFIX_RE = re.compile(r'(?:-v\d+:\d+|:\d+|-v\d+)$')
+_BEDROCK_VERSION_SUFFIX_RE = re.compile(r'(?:-v\d+:\d+|:\d+)$')
 
 # Canonical alias mappings for rolling `-latest` / `-exp` provider tags.
 MODEL_ALIASES: dict[str, str] = {
