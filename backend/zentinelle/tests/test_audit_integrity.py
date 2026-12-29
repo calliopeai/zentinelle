@@ -161,6 +161,7 @@ class AuditIntegrityAPITests(TwoTenantTestCase):
         return client
 
     def test_worm_checkpoint_viewer_allowed_and_tenant_isolated(self):
+        baseline_a = AuditLog.objects.filter(tenant_id=TENANT_A).count()
         AuditLog.log(
             tenant_id=TENANT_A,
             action=AuditLog.Action.CREATE,
@@ -189,7 +190,7 @@ class AuditIntegrityAPITests(TwoTenantTestCase):
         body = resp.json()
         assert body['tenant_id'] == TENANT_A
         assert body['window_days'] == 365
-        assert body['entry_count'] == 2
+        assert body['entry_count'] == baseline_a + 2
         assert body['chain_valid'] is True
         assert verify_worm_checkpoint(body, secret='unit-test-secret-key') is True
 
