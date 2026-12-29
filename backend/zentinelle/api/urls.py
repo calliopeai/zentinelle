@@ -136,6 +136,7 @@ from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
                                                     LLMProviderKeysView)
+from zentinelle.api.views.loop_siem import LoopCheckView, SiemExportView
 from zentinelle.api.views.metrics import PrometheusMetricsView
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.otlp import OtlpTracesView
@@ -300,6 +301,10 @@ urlpatterns = [
 
     # SIEM audit export
     path('audit/export/', AuditExportView.as_view(), name='audit-export'),
+
+    # Observability: runaway loop detection & SIEM event export (#591)
+    path('observability/loop-check', LoopCheckView.as_view(), name='observability-loop-check'),
+    path('observability/export/siem', SiemExportView.as_view(), name='observability-siem-export'),
 
     # Retention status
     path('retention/status/', RetentionStatusView.as_view(), name='retention-status'),
