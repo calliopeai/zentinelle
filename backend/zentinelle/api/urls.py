@@ -154,6 +154,8 @@ from zentinelle.api.views.pseudonymize import (PseudonymizeRestoreView,
 from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsChangesView, RuntimeSettingsChangeTransitionView,
     RuntimeSettingsRollbackView, RuntimeSettingsView)
+from zentinelle.api.views.security_testing import (IndirectInjectionScanView,
+                                                   RedTeamRunView)
 from zentinelle.api.views.traces import TraceDetailView, TraceListView
 from zentinelle.auth.oidc import OIDCCallbackView, OIDCLoginView
 
@@ -315,6 +317,10 @@ urlpatterns = [
     # Observability: runaway loop detection & SIEM event export (#591)
     path('observability/loop-check', LoopCheckView.as_view(), name='observability-loop-check'),
     path('observability/export/siem', SiemExportView.as_view(), name='observability-siem-export'),
+
+    # Security testing: indirect prompt-injection scan (#582) & adversarial red-teaming (#592)
+    path('security/scan-indirect', IndirectInjectionScanView.as_view(), name='security-scan-indirect'),
+    path('security/red-team', RedTeamRunView.as_view(), name='security-red-team'),
 
     # Retention status
     path('retention/status/', RetentionStatusView.as_view(), name='retention-status'),
