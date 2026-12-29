@@ -52,7 +52,9 @@ class GatewayProviderKeyView(APIView):
     def post(self, request):
         serializer = GatewayProviderKeyRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        provider = serializer.validated_data['provider']
+        from zentinelle.services.usage_tracking import canonical_provider
+        provider = canonical_provider(serializer.validated_data['provider'])
+        lookup_providers = ['bedrock', 'aws_bedrock'] if provider == 'bedrock' else [provider]
 
         # The tenant comes from the authenticated agent key and nothing else,
         # and must be one this gateway is registered for.
@@ -69,9 +71,10 @@ class GatewayProviderKeyView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             ))
 
-        record = LLMProviderKey.objects.filter(
-            tenant_id=tenant_id, provider=provider, is_active=True,
-        ).first()
+        records = list(LLMProviderKey.objects.filter(
+            tenant_id=tenant_id, provider__in=lookup_providers, is_active=True,
+        ))
+        record = next((r for r in records if r.provider == provider), records[0] if records else None)
         # A row without ciphertext is the placeholder the settings page keeps
         # for a keyless local provider's toggle. It holds no key.
         if record is None or not record.encrypted_key:

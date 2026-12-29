@@ -13,33 +13,38 @@ Technical reference for agents and developers working in this repo.
 
 ## What Is This
 
-Zentinelle is a standalone, MIT-licensed AI agent GRC (Governance, Risk, Compliance) platform. Companion product to [Calliope AI](https://calliope.ai) — sold and deployed independently. Self-hostable.
+Zentinelle AI is Calliope AI's standalone, MIT-licensed **GRC, Observability, and FinOps layer for AI agents**. Companion product to [Calliope AI](https://calliope.ai) — sold and deployed independently, or embedded inside Astrolift AI and Workbench. Self-hostable.
 
-**Three API surfaces:**
-- `POST /api/zentinelle/v1/*` — REST, agent-facing (register, evaluate, config, events, heartbeat, interaction)
-- `POST /gql/zentinelle/` — GraphQL, management portal (policies, dashboards, audit, risk)
-- `POST /proxy/<provider>/*` — LLM proxy, transparent passthrough with policy enforcement (anthropic, openai, google)
+**Four surfaces:**
+- `POST /api/zentinelle/v1/*` — REST, agent-facing (register, evaluate, AHP approvals, config, events, OTLP traces, heartbeat, usage, effectiveness, cluster enrollment)
+- `POST /gql/zentinelle/` — Strawberry GraphQL, management console (policies, dashboards, audit, risk, compliance, models, usage)
+- Go LLM Gateway (`gateway/`) — zero-dependency sidecar / in-cluster data plane (OpenAI, Anthropic, Google, Bedrock Converse SigV4, OpenRouter) with policy evaluation, output DLP, SSE/EventStream metering, and tenant-injected `LLMProviderKey`
+- Legacy `POST /proxy/<provider>/*` — Django LLM proxy (deprecated in favor of `gateway/`)
 
 ## Repo Structure
 
 ```
-zentinelle.git/
-├── bootstrap.md          # this file — technical reference
-├── memory.md             # project memory and decisions
-├── CLAUDE.md             # Claude Code shim
-├── agents.md             # generic agents shim
-├── antigravity.md        # Antigravity CLI shim
-├── backend/              # Django 5.0 service
+zentinelle/
+├── bootstrap.md          # canonical technical reference (read first)
+├── memory.md             # persistent project decisions and current state
+├── CLAUDE.md             # Claude Code shim -> bootstrap.md + memory.md
+├── AGENTS.md             # generic AI coding agent shim -> bootstrap.md + memory.md
+├── CODEX.md              # Codex shim -> bootstrap.md + memory.md
+├── antigravity.md        # Antigravity CLI shim -> bootstrap.md + memory.md
+├── backend/              # Django 6.1 + DRF + Strawberry GraphQL + Temporal
 │   ├── config/           # settings, URLs, WSGI/ASGI
 │   └── zentinelle/       # core Django app
-│       ├── models/       # AgentEndpoint, Policy, Event, ContentScan, etc.
-│       ├── api/          # REST endpoints (agent-facing)
-│       ├── schema/       # GraphQL (management portal)
-│       ├── services/     # policy engine, content scanner, evaluators
-│       ├── tasks/        # Background tasks (Temporal activities)
-│       └── auth/         # TenantResolver interface + implementations
-├── frontend/             # Next.js 14 GRC portal (port 3002)
-└── docs/wiki/            # deep technical docs
+│       ├── models/       # AgentEndpoint, Policy, Event, ContentScan, Budget*, etc.
+│       ├── api/          # REST endpoints (agent-facing + portal REST)
+│       ├── schema/       # Strawberry GraphQL (management console)
+│       ├── services/     # policy engine, content scanner, evaluators, FinOps, OTLP, effectiveness
+│       ├── tasks/        # Background tasks (Temporal activities & schedules)
+│       └── auth/         # TenantResolver interface + OIDC/local/delegated auth
+├── gateway/              # Zero-dependency Go LLM gateway sidecar
+├── frontend/             # Next.js 16 + React 19 + Apollo + @calliopelabs/ui (Storybook-first)
+├── deploy/               # Kubernetes manifests (gateway, Cilium/NetworkPolicy)
+├── terraform/            # AWS/GCP/Azure Terraform modules
+└── docs/                 # Product, install, and design docs (docs/design/)
 ```
 
 ## Key Architecture Decisions
@@ -328,7 +333,7 @@ they differ in what else they do and in what they can see.
 | Output filtering | yes, since #218 | yes |
 | Interaction logging | usage only | full `InteractionLog` |
 | Providers | ~20, config-driven | anthropic, openai, google, vertex |
-| Provider key | the agent's tenant's stored `LLMProviderKey` (#380); env keys only with the deprecated `ALLOW_ENV_PROVIDER_KEYS` | `MANAGED_*`/env key, else the client's own |
+| Provider key | the agent's tenant's stored `LLMProviderKey` (#380); env keys only with the deprecated `ALLOW_ENV_PROVIDER_KEYS` | the agent's tenant's stored `LLMProviderKey`; `MANAGED_*`/env keys only with `ALLOW_ENV_PROVIDER_KEYS`; else the client's own |
 
 The gateway holds an agent key, not a database. That is the whole reason for
 the split: it cannot query `Policy`, so anything it must decide has to be
@@ -416,7 +421,17 @@ curl -X POST http://localhost:8742/proxy/vertex/publishers/google/models/gemini-
 ```
 
 Or set `VERTEX_REGION` and `VERTEX_PROJECT` env vars on the Zentinelle backend.
+The region must be one of the proxy's `VERTEX_REGIONS` and the project a Google
+Cloud project id; anything else is refused with 400, since both go into the
+upstream URL.
 
+- Forwards inference requests only: `POST` to `chat/completions`, `completions`,
+  `responses` and `embeddings` (OpenAI), `v1/messages`, `v1/messages/count_tokens`
+  and `v1/complete` (Anthropic), `models/<model>:generateContent` and its streaming,
+  `countTokens` and `embedContent` siblings (Google), and the `publishers/<p>/models/<model>:`
+  generate and predict routes (Vertex). Files, batches, fine-tunes and the rest of a
+  provider's API are refused with 403 `path_not_allowed`.
+- Logs header names only, and the upstream URL without its query string.
 - CSRF exempt (API-authenticated, not browser forms)
 - Strips `X-Zentinelle-Key` and reverse-proxy headers before forwarding
 - Streaming SSE supported (buffered for output filter evaluation)
@@ -525,10 +540,13 @@ change.
 **Rolling deploys.** The backend migrates at startup while the previous
 release's tasks still serve, so 0062 leaves that release working:
 
-- `ContentRule.enforcement` stays, written from `action` on every save as the
-  nearest legacy value, because the old models read it on every rule lookup.
-  #416 drops it once no environment runs, or could roll back to, the old
-  release.
+- `ContentRule.enforcement` stayed, written from `action` on every save as
+  the nearest legacy value, because the old models read it on every rule
+  lookup. Migration 0074 (#416) takes it out of the model and stops writing
+  it, but keeps the column with a database default: 1.4.0 still selects it
+  on every rule lookup, during a rolling deploy and after a rollback. A later
+  release drops the column once no environment runs, or could roll back to,
+  1.4.0.
 - The new `Policy` columns and `ContentScan.enforcement` have database
   defaults, so an old pod's policy create and `/scan` still insert. A policy
   it creates takes `block` at `tool_call`, which is what it meant.
@@ -600,13 +618,22 @@ Every response, including the 503 for a policy outage, carries `enforcement`:
 `POST /api/zentinelle/v1/scan` takes the same `target_capabilities` and returns
 the same `enforcement` for content rules, with `redacted_content` inside it
 when the decision is `redact`; the decision is stored on the `ContentScan`.
-The legacy `action` and `allowed` keep their old precedence (block, then warn,
-then redact; `log`, `alert` and `require_approval` change nothing there), so
-for a caller reading only `action` a warn rule still wins over a redact rule,
-and a `require_approval` rule holds nothing (#408). A rule that escalation
-raises into `require_approval` reads as `block` there instead: a legacy
-caller cannot hold a call, and escalating must not undo the warn or redact the
-rule applied before it.
+
+- `allowed` follows the decided action as on `/evaluate` (#408): `block`,
+  `require_approval` and `redact` deny, and `log`, `alert`, `warn` and
+  `steer` allow. A scan, unlike an evaluation, has the redacted text, so a
+  caller that declares `supports_redact` is allowed on a `redact` decision
+  and passes on `enforcement.redacted_content` in place of the original.
+  `supports_approval` changes nothing: a scan holds no call, so a
+  `require_approval` decision denies, and a target that can hold the call
+  does so from `enforcement`.
+- The legacy `action` keeps its old precedence (block, then warn, then
+  redact; `log`, `alert` and `require_approval` change nothing there), so for
+  a caller reading only `action` a warn rule still wins over a redact rule,
+  and a `require_approval` rule reads as `allow`. A rule that escalation
+  raises into `require_approval` reads as `block` there instead: escalating
+  must not undo the warn or redact the rule applied before it. Read
+  `allowed` and `enforcement`, not `action`.
 
 Delivering a steer or a stop to a running agent is the target's job
 (Astrolift: #394, calliopeai/astrolift-app#1903).
@@ -639,6 +666,13 @@ Two consequences the implementation has to honour:
   fresh API key, because registration is the only time the plaintext key
   exists and the new workload needs one. Existing `config` is preserved, since
   it may have been tuned since first registration.
+- **Only agents register made can re-register.** A bootstrap token is
+  tenant-wide, so it may only restart an active agent of the same type that
+  the bootstrap path created (`bootstrap_registered`). Agents made in the
+  portal, by the operator API, by Astrolift or by a management command are
+  refused with `409`, as are stopped agents. Agents registered before
+  migration 0066 carry no marker; an operator opts a known SDK agent in with
+  `manage.py allow_bootstrap_reregister --tenant <id> <agent_id>`.
 
 ### Deeplink URL convention
 
@@ -747,9 +781,11 @@ itself, and nobody copies a gateway credential by hand:
    is not, so Astrolift can tell a revoked connection from a live one.
 6. The gateway reports `POST .../astrolift/clusters/<cluster_id>/heartbeat`
    with `X-Zentinelle-Gateway-Credential`: `{"status": healthy|degraded|
-   unhealthy, "version", "counters": {"requests", "blocked", "agents_seen"}}`.
-   Counters are running totals since the gateway started; unknown counters
-   are dropped. The answer asks for the next heartbeat in 60 seconds. A cluster
+   unhealthy, "version", "instance", "counters": {"requests", "blocked",
+   "agents_seen"}}`. Counters are running totals since the gateway started;
+   unknown counters are dropped. `instance` is the replica (its pod name):
+   the cluster's counters are the sum of the replicas heard from in the last
+   five minutes and its health the worst of theirs (#398). The answer asks for the next heartbeat in 60 seconds. A cluster
    that hasn't reported yet is `pending`, and one silent for five minutes is
    `stale`. The gateway sends it whenever `ZENTINELLE_CLUSTER_ID` and its
    credential are set (`HEARTBEAT_INTERVAL_SECONDS=0` turns it off), judges
@@ -758,7 +794,7 @@ itself, and nobody copies a gateway credential by hand:
 7. Each agent task and box gets its own agent key, so its pod carries no
    provider key (#400, calliopeai/astrolift-app#1851):
    `POST .../astrolift/agents` `{"agent_id", "ttl_seconds", "tenant_id"?,
-   "name"?, "deployment_id"?}` answers with the key once, with `expires_at`
+   "name"?, "deployment_id"?, "cluster_id"?}` answers with the key once, with `expires_at`
    and `lifetime_ends_at`. `ttl_seconds` is required (1 to 2,592,000), and
    the key is refused after it. No key works longer than
    `ASTROLIFT_AGENT_KEY_MAX_LIFETIME_SECONDS` (default 7 days) after its mint:
@@ -766,7 +802,11 @@ itself, and nobody copies a gateway credential by hand:
    that needs longer mints a fresh key. `tenant_id` defaults to the install's
    only tenant and must be one of the install's. Astrolift sends
    `deployment_id` = the agent's slug, so a deployment-scoped policy covers
-   every run of that agent. Minting again for an agent the install minted
+   every run of that agent. `cluster_id` names the live cluster of the
+   install the key is for (404 otherwise); its gateway has to serve the
+   agent's tenant (`403 tenant_not_in_cluster_scope`). The agent then
+   filters by that cluster, and a usage event `/events` receives with a
+   gateway credential records the gateway's cluster (#389). Minting again for an agent the install minted
    replaces its key and starts a new lifetime (a retried spawn, a restarted
    box). It brings back only an agent the install's own revoke stopped: one
    stopped by anyone else (the portal's suspend or status change, the kill
@@ -785,7 +825,10 @@ itself, and nobody copies a gateway credential by hand:
    renewals are not, for the reason heartbeats are not.
 
 The portal (admins only) lists the installs serving the admin's tenant with
-their clusters, and can revoke a cluster or disconnect an install. A change
+their clusters, and can revoke a cluster, rotate its gateway credential
+(`POST settings/astrolift/clusters/<id>/rotate` `{"overlap_seconds"}`, the
+new credential shown once for the admin to put into the cluster's Secret
+before the overlap ends), or disconnect an install. A change
 that touches an install needs access to every tenant the install serves.
 
 Every change writes one `AuditLog` record per tenant in scope (actions

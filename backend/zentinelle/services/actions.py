@@ -180,6 +180,28 @@ def validate_rule_action(action: Any, block_level: Any, steer_message: Any, esca
     return normalized
 
 
+ACTION_FIELDS = ('action', 'block_level', 'steer_message', 'escalation')
+ACTION_DEFAULTS = {'action': Action.BLOCK.value, 'block_level': BlockLevel.TOOL_CALL.value,
+                   'steer_message': '', 'escalation': {}}
+
+
+def action_fields(source: Dict[str, Any], current: Any = None) -> Dict[str, Any]:
+    """The action fields `source` sets, checked with the ones it leaves alone (#409).
+
+    Fields `source` omits keep `current`'s values (a policy, when updating
+    one), else the model defaults, so a partial update is validated against
+    what the rule will hold. Returns only the fields `source` sets, with the
+    escalation in canonical form; ValueError says what is wrong.
+    """
+    given = {name: source[name] for name in ACTION_FIELDS if name in source}
+    merged = {name: given[name] if name in given else getattr(current, name, ACTION_DEFAULTS[name])
+              for name in ACTION_FIELDS}
+    escalation = validate_rule_action(**merged)
+    if 'escalation' in given:
+        given['escalation'] = escalation
+    return given
+
+
 def normalize_capabilities(raw: Any) -> Optional[Dict[str, bool]]:
     """Declared target capabilities: booleans only; names we do not know are ignored."""
     if raw is None:
@@ -246,6 +268,37 @@ def decide(*, action: str, block_level: Optional[str], escalation: Dict[str, Any
             decision.capped_from = decision.action
         decision.action, decision.block_level = capped, None
     return decision
+
+
+REFUSING_ACTIONS = (Action.BLOCK.value, Action.REQUIRE_APPROVAL.value, Action.REDACT.value)
+RECORDING_ACTIONS = (Action.LOG.value, Action.ALERT.value)
+
+
+def ladder(rule: Any) -> List[str]:
+    """Every action a rule can reach: its own, then its escalation steps."""
+    escalation = getattr(rule, 'escalation', None) or {}
+    return [rule.action] + [step['action'] for key in ('repeat', 'severity') for step in escalation.get(key, [])]
+
+
+def can_refuse(rule: Any) -> bool:
+    """Whether a rule under enforce can ever refuse a call (#413).
+
+    One whose action and escalation never reach block, require_approval or
+    redact lets every call through however its mode reads.
+    """
+    return any(action in REFUSING_ACTIONS for action in ladder(rule))
+
+
+def escalation_scope(endpoint: Any, session_id: Any = '') -> str:
+    """What repeat escalation counts per: the endpoint, or a host's session (#413).
+
+    One agent host key serves many sessions (#377), so one session's repeats
+    must not escalate the others.
+    """
+    from zentinelle.models import AgentEndpoint
+    if endpoint.agent_type == AgentEndpoint.AgentType.AGENT_HOST and session_id:
+        return f'{endpoint.id}:session:{session_id}'
+    return str(endpoint.id)
 
 
 def denies(decision: Decision) -> bool:

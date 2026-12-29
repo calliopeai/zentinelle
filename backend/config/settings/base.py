@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.utils.csp import CSP
 from dotenv import load_dotenv
 
 # Load zentinelle.yaml config file (env vars always win over file values).
@@ -34,7 +35,9 @@ load_config()
 # Core
 # =============================================================================
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "change-me-in-production")
+# An empty value (as .env.example ships) is the placeholder too, so the
+# startup guard names it instead of Django failing on first use.
+SECRET_KEY = os.environ.get("SECRET_KEY") or "change-me-in-production"
 
 DEBUG = False
 
@@ -66,7 +69,6 @@ INSTALLED_APPS = [
     # Third-party
     "corsheaders",
     "rest_framework",
-    "graphene_django",
     "django_filters",
     # Zentinelle
     "zentinelle",
@@ -83,9 +85,22 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "zentinelle.api.middleware.SessionIdleTimeoutMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
+
+# Every backend response is JSON or the opt-in Django admin, so nothing loads
+# from elsewhere, frames it, or posts it anywhere. dev.py drops it while
+# debugging, for the GraphiQL IDE's CDN scripts.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+    "object-src": [CSP.NONE],
+}
 
 # =============================================================================
 # Templates
@@ -137,18 +152,35 @@ else:
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
     }
 
+# Connection reuse, for a scaled-out fleet behind RDS Proxy or PgBouncer. The
+# default, 0, opens a connection per request as before. DB_CONN_MAX_AGE keeps
+# each gunicorn worker's connection that many seconds, health-checked before
+# reuse, so the fleet holds (tasks x workers x three aliases) connections and
+# the pooler bounds what reaches the database. DB_DISABLE_SERVER_SIDE_CURSORS
+# keeps .iterator() from declaring cursors, which pin a session in RDS Proxy
+# and break PgBouncer transaction pooling. Each alias picks its schema with a
+# SET search_path on every new connection (SEARCH_PATH below, applied by
+# zentinelle.db_search_path), not the libpq `options` startup parameter, which
+# PgBouncer 1.26 mis-routes on Postgres 17 and earlier (#484). Check a pooler
+# with the schema query in docs/scale-out.md before pointing DATABASE_URL at it.
+_db_config["CONN_MAX_AGE"] = int(os.environ.get("DB_CONN_MAX_AGE", "0"))
+_db_config["CONN_HEALTH_CHECKS"] = _db_config["CONN_MAX_AGE"] != 0
+_db_config["DISABLE_SERVER_SIDE_CURSORS"] = (
+    os.environ.get("DB_DISABLE_SERVER_SIDE_CURSORS", "false").lower() in ("1", "true", "yes")
+)
+
 DATABASES = {
     "default": {
         **_db_config,
-        "OPTIONS": {"options": "-c search_path=public"},
+        "SEARCH_PATH": "public",
     },
     "zentinelle": {
         **_db_config,
-        "OPTIONS": {"options": "-c search_path=zentinelle"},
+        "SEARCH_PATH": "zentinelle",
     },
     "analytics": {
         **_db_config,
-        "OPTIONS": {"options": "-c search_path=zentinelle_analytics,zentinelle"},
+        "SEARCH_PATH": "zentinelle_analytics,zentinelle",
     },
 }
 
@@ -183,7 +215,9 @@ if AUTH_MODE not in {"open", "local", "standalone", "sso", "client_cove"}:
 # Session-based auth (httpOnly cookies — immune to XSS)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_AGE = 60 * 60 * 24 * 7  # 1 week
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 7  # 1 week, however active
+# Signed out after this long without a request (SessionIdleTimeoutMiddleware).
+SESSION_IDLE_TIMEOUT_SECONDS = int(os.environ.get("SESSION_IDLE_TIMEOUT_SECONDS", str(30 * 60)))
 SESSION_COOKIE_NAME = "zentinelle_session"
 CSRF_COOKIE_HTTPONLY = False  # frontend needs to read CSRF token
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -228,14 +262,6 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_CREDENTIALS = True
 
 # =============================================================================
-# GraphQL (Graphene)
-# =============================================================================
-
-GRAPHENE = {
-    "SCHEMA": "zentinelle.schema.schema",
-}
-
-# =============================================================================
 # Temporal
 # =============================================================================
 
@@ -247,6 +273,26 @@ GRAPHENE = {
 TEMPORAL_ADDRESS = os.environ.get("TEMPORAL_ADDRESS", "localhost:7233")
 TEMPORAL_NAMESPACE = os.environ.get("TEMPORAL_NAMESPACE", "zentinelle")
 TEMPORAL_TASK_QUEUE = os.environ.get("TEMPORAL_TASK_QUEUE", "zentinelle")
+# TLS to the Temporal frontend, for a server that requires client certificates:
+# a CA to check the server against, a client certificate and key (a pair: set
+# both or neither), each as PEM text or the path of a PEM file, and the name on
+# the server's certificate when the address does not carry it. All unset, the
+# client connects in plaintext.
+TEMPORAL_TLS_CA = os.environ.get("TEMPORAL_TLS_CA", "")
+TEMPORAL_TLS_CERT = os.environ.get("TEMPORAL_TLS_CERT", "")
+TEMPORAL_TLS_KEY = os.environ.get("TEMPORAL_TLS_KEY", "")
+TEMPORAL_TLS_SERVER_NAME = os.environ.get("TEMPORAL_TLS_SERVER_NAME", "")
+
+# On SIGTERM the worker stops polling and its running activities get this long
+# to finish before they are cut (a task with retries then runs again on another
+# worker). 25 fits the 30 seconds ECS and compose give a container to stop;
+# raise both together.
+TEMPORAL_WORKER_DRAIN_SECONDS = int(os.environ.get("TEMPORAL_WORKER_DRAIN_SECONDS", "25"))
+# How often the worker publishes its task queue's backlog for the autoscaler,
+# as CloudWatch embedded metric format lines in TEMPORAL_BACKLOG_METRIC_NAMESPACE
+# (zentinelle/temporal/backlog.py). 0 turns it off.
+TEMPORAL_BACKLOG_METRIC_SECONDS = int(os.environ.get("TEMPORAL_BACKLOG_METRIC_SECONDS", "60"))
+TEMPORAL_BACKLOG_METRIC_NAMESPACE = os.environ.get("TEMPORAL_BACKLOG_METRIC_NAMESPACE", "Zentinelle/Temporal")
 
 # The schedule is the single source of truth for periodic work. The worker
 # upserts every entry as a Temporal Schedule at start (schedule id = key) and
@@ -344,6 +390,10 @@ TEMPORAL_SCHEDULES = {
 
 ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY", "")
 
+# This server's release, from the image build (VERSION build arg); empty in a
+# build that did not set one. Reported to Astrolift's health card.
+ZENTINELLE_VERSION = os.environ.get("ZENTINELLE_VERSION", "")
+
 # The longest an agent key that an Astrolift install mints for one of its
 # tasks or boxes keeps working after its mint, however often it is renewed
 # (#400). A run that needs longer gets a fresh key.
@@ -362,7 +412,23 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],
+    # How many reverse proxies in front of the backend append to
+    # X-Forwarded-For (compose nginx: 1; an ALB to the task: 1; ALB plus
+    # nginx: 2). Throttles take the client address that many entries from the
+    # right. 0 trusts no header and uses the socket address; DRF's own
+    # default (None) would trust whatever the client put in the header.
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
+
+# Hosts an endpoint's config.hub_identity.api_url may name although they
+# resolve to a private address (an in-cluster JupyterHub). Others must
+# resolve to public addresses only (T13).
+HUB_IDENTITY_ALLOWED_HOSTS = frozenset(
+    h.strip().lower() for h in os.environ.get("HUB_IDENTITY_ALLOWED_HOSTS", "").split(",") if h.strip())
+
+# Django admin is a second password login beside the portal, with none of
+# the portal login's throttling. Off unless an operator turns it on.
+ENABLE_DJANGO_ADMIN = os.environ.get("ENABLE_DJANGO_ADMIN", "false").lower() in ("1", "t", "true")
 
 # =============================================================================
 # Logging
@@ -431,6 +497,15 @@ BILLING_MODE = os.environ.get("BILLING_MODE", "governance_only")
 # Empty disables it. See zentinelle/auth/gateway_credential.py.
 ZENTINELLE_GATEWAY_CREDENTIAL_FILE = os.environ.get(
     "ZENTINELLE_GATEWAY_CREDENTIAL_FILE", "/var/run/zentinelle/gateway-credential")
+
+# The Django proxy injects the install's env provider keys (MANAGED_*, then
+# OPENAI/ANTHROPIC/GOOGLE_API_KEY) for a tenant with no stored LLMProviderKey
+# only when this is set. Single-tenant only: an env key is one account's key,
+# and every tenant without a stored key would run on it. The gateway reads the
+# same variable for its own env keys.
+ALLOW_ENV_PROVIDER_KEYS = os.environ.get(
+    "ALLOW_ENV_PROVIDER_KEYS", "false"
+).lower() in ("1", "t", "true")
 
 # Metadata-only by default; full prompt capture requires an explicit operator choice.
 CONTENT_CAPTURE_MODE = os.environ.get("CONTENT_CAPTURE_MODE", "metadata").lower()

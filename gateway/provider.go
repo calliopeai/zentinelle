@@ -1,7 +1,9 @@
 package main
 
 import (
+	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -11,6 +13,10 @@ type Provider struct {
 	BaseURL    string
 	AuthHeader string
 	AuthPrefix string
+	// OptionalAuth allows local/self-hosted providers (e.g., vLLM, Ollama,
+	// openai_compatible) to run without an API key when none is configured.
+	// When a key is configured, AuthHeader/AuthPrefix is still injected.
+	OptionalAuth bool
 }
 
 var providers = map[string]Provider{
@@ -32,6 +38,63 @@ var providers = map[string]Provider{
 		AuthHeader: "x-goog-api-key",
 		AuthPrefix: "",
 	},
+	"openrouter": {
+		Name:       "openrouter",
+		BaseURL:    "https://openrouter.ai/api",
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
+	"bedrock": {
+		Name:       "bedrock",
+		BaseURL:    bedrockDefaultBaseURL,
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
+	"azure_openai": {
+		Name:       "azure_openai",
+		BaseURL:    "",
+		AuthHeader: "api-key",
+		AuthPrefix: "",
+	},
+	"vllm": {
+		Name:         "vllm",
+		BaseURL:      "http://localhost:8000",
+		AuthHeader:   "Authorization",
+		AuthPrefix:   "Bearer ",
+		OptionalAuth: true,
+	},
+	"ollama": {
+		Name:         "ollama",
+		BaseURL:      "http://localhost:11434",
+		AuthHeader:   "Authorization",
+		AuthPrefix:   "Bearer ",
+		OptionalAuth: true,
+	},
+	"openai_compatible": {
+		Name:         "openai_compatible",
+		BaseURL:      "",
+		AuthHeader:   "Authorization",
+		AuthPrefix:   "Bearer ",
+		OptionalAuth: true,
+	},
+}
+
+// upstreamOverride, when set, sends every provider's traffic to one base URL
+// instead. It is set only at link time, by the local scale-out load script
+// (scripts/gateway_scale_load.py) pointing the gateway at its stub provider:
+// go build -ldflags "-X main.upstreamOverride=http://127.0.0.1:PORT". No
+// environment variable or request reaches it, and release builds leave it
+// empty.
+var upstreamOverride string
+
+func init() {
+	if upstreamOverride == "" {
+		return
+	}
+	for name, p := range providers {
+		p.BaseURL = upstreamOverride
+		providers[name] = p
+	}
 }
 
 // DetectProvider determines the provider from the request path.
@@ -52,17 +115,17 @@ func DetectProvider(path string) (Provider, string, bool) {
 		slashIdx := strings.Index(rest, "/")
 		if slashIdx < 0 {
 			// /proxy/openai with no trailing path
-			provName := rest
+			provName := canonicalProviderName(rest)
 			if p, ok := providers[provName]; ok {
 				return p, "/", true
 			}
 			return Provider{}, "", false
 		}
-		provName := rest[:slashIdx]
+		provName := canonicalProviderName(rest[:slashIdx])
 		remaining := rest[slashIdx:]
 		if p, ok := providers[provName]; ok {
-			// For OpenAI explicit routing, prefix /v1 if not already present
-			if provName == "openai" && !strings.HasPrefix(remaining, "/v1") {
+			// For OpenAI-compatible explicit routing, prefix /v1 if not already present
+			if (provName == "openai" || provName == "openrouter" || provName == "vllm" || provName == "ollama" || provName == "openai_compatible") && !strings.HasPrefix(remaining, "/v1") {
 				remaining = "/v1" + remaining
 			}
 			return p, remaining, true
@@ -72,6 +135,9 @@ func DetectProvider(path string) (Provider, string, bool) {
 
 	// Auto-detect from path
 	switch {
+	case strings.HasPrefix(path, "/openai/deployments/"):
+		return providers["azure_openai"], path, true
+
 	case strings.HasPrefix(path, "/v1/messages"):
 		return providers["anthropic"], path, true
 
@@ -86,6 +152,38 @@ func DetectProvider(path string) (Provider, string, bool) {
 	}
 }
 
+// inferenceRoutes are the upstream paths the gateway forwards, per provider.
+// Everything else on a provider's API (files, batches, fine-tunes, vector
+// stores, account endpoints) would run on the tenant's key with an empty
+// policy context, since policy only reads a request body (T8). The Django
+// proxy forwards the same list.
+var inferenceRoutes = map[string]*regexp.Regexp{
+	"openai":    regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+	"anthropic": regexp.MustCompile(`^/v1/(messages|messages/count_tokens|complete)$`),
+	"google": regexp.MustCompile(`^/v1(beta)?/models/[A-Za-z0-9._-]+:` +
+		`(generateContent|streamGenerateContent|countTokens|embedContent|batchEmbedContents)$`),
+	"openrouter":        regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings)$`),
+	"bedrock":           regexp.MustCompile(`^/model/[A-Za-z0-9._:%-]+/(converse|converse-stream)$`),
+	"azure_openai":      regexp.MustCompile(`^/openai/deployments/[A-Za-z0-9._-]+/(chat/completions|completions|embeddings)$`),
+	"vllm":              regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+	"ollama":            regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+	"openai_compatible": regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+}
+
+func canonicalProviderName(name string) string {
+	if name == "aws_bedrock" {
+		return "bedrock"
+	}
+	return name
+}
+
+// IsInferenceRoute reports whether a request may be forwarded: a POST to one
+// of the provider's inference routes.
+func IsInferenceRoute(provider Provider, method, upstreamPath string) bool {
+	route, ok := inferenceRoutes[provider.Name]
+	return ok && method == http.MethodPost && route.MatchString(upstreamPath)
+}
+
 // hopByHopHeaders are headers that must not be forwarded to upstream providers.
 var hopByHopHeaders = map[string]bool{
 	"connection":          true,
@@ -97,8 +195,9 @@ var hopByHopHeaders = map[string]bool{
 	"transfer-encoding":   true,
 	"upgrade":             true,
 	"host":                true,
-	"x-zentinelle-key":    true,
-	"x-real-ip":           true,
+	"x-zentinelle-key":            true,
+	"x-zentinelle-bedrock-region": true,
+	"x-real-ip":                   true,
 	"x-forwarded-for":     true,
 	"x-forwarded-proto":   true,
 	"x-forwarded-host":    true,
@@ -112,9 +211,13 @@ var hopByHopHeaders = map[string]bool{
 // injected one. Every AuthHeader in the providers table must be listed here,
 // and a test holds the table to that.
 var clientCredentialHeaders = map[string]bool{
-	"authorization":  true,
-	"x-api-key":      true,
-	"x-goog-api-key": true,
+	"authorization":        true,
+	"x-api-key":            true,
+	"api-key":              true,
+	"x-goog-api-key":       true,
+	"x-amz-security-token": true,
+	"x-amz-date":           true,
+	"x-amz-content-sha256": true,
 }
 
 // ShouldForwardHeader returns true if the header should be forwarded upstream.

@@ -16,7 +16,8 @@ class BrocsControlMapView(APIView):
     permission_classes = [PortalAdminAccess]
 
     def get(self, request):
-        path = Path(settings.BASE_DIR).parent / 'docs' / 'brocs-control-map.json'
+        packaged = Path(__file__).resolve().parent.parent.parent / 'data' / 'brocs-control-map.json'
+        path = packaged if packaged.exists() else Path(settings.BASE_DIR).parent / 'docs' / 'brocs-control-map.json'
         mapping = json.loads(path.read_text(encoding='utf-8'))
         tenant_id = get_request_tenant_id(request.user) or ''
         for domain in mapping.get('domains', []):

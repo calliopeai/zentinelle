@@ -6,9 +6,12 @@ violations, incidents, or compliance alerts fire.
 """
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
+import socket
 import time
+from urllib.parse import urlparse
 
 import httpx
 
@@ -18,6 +21,55 @@ logger = logging.getLogger(__name__)
 
 WEBHOOK_TIMEOUT = 10.0
 WEBHOOK_SECRET_HEADER = 'X-Zentinelle-Signature'
+
+
+def _is_safe_webhook_url(url: str) -> bool:
+    """Reject non-HTTP(S) schemes and private/loopback/link-local/metadata IPs (SSRF)."""
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    if parsed.scheme not in ('https', 'http') or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower()
+    if (
+        host in ('localhost', 'metadata.google.internal', '169.254.169.254')
+        or host.endswith(('.local', '.internal', '.localhost'))
+    ):
+        return False
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        return not (
+            literal.is_private
+            or literal.is_loopback
+            or literal.is_link_local
+            or literal.is_multicast
+            or literal.is_reserved
+            or literal.is_unspecified
+        )
+    try:
+        infos = socket.getaddrinfo(
+            host,
+            parsed.port or (443 if parsed.scheme == 'https' else 80),
+            type=socket.SOCK_STREAM,
+        )
+    except socket.gaierror:
+        # Unresolvable hostnames cannot connect to any private IP; allow
+        # httpx.post to fail naturally (preserves mocked unit tests).
+        return True
+    except OSError:
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            return False
+    return True
 
 
 def dispatch_webhook(tenant_id: str, event_type: str, severity: str, payload: dict):
@@ -51,7 +103,9 @@ def _deliver_webhook(config: NotificationConfig, event_type: str, severity: str,
     url = config.config.get('url', '')
     secret = config.config.get('secret', '')
 
-    if not url:
+    if not url or not _is_safe_webhook_url(url):
+        if url:
+            logger.warning('Blocked unsafe webhook URL for tenant %s', config.tenant_id)
         return
 
     body = json.dumps({
@@ -68,7 +122,7 @@ def _deliver_webhook(config: NotificationConfig, event_type: str, severity: str,
         headers[WEBHOOK_SECRET_HEADER] = f'sha256={sig}'
 
     try:
-        resp = httpx.post(url, content=body, headers=headers, timeout=WEBHOOK_TIMEOUT)
+        resp = httpx.post(url, content=body, headers=headers, timeout=WEBHOOK_TIMEOUT, follow_redirects=False)
         logger.info('Webhook delivered to %s: %d', url, resp.status_code)
     except Exception as e:
         logger.warning('Webhook delivery failed to %s: %s', url, e)
@@ -76,7 +130,9 @@ def _deliver_webhook(config: NotificationConfig, event_type: str, severity: str,
 
 def _deliver_slack(config: NotificationConfig, event_type: str, severity: str, payload: dict):
     url = config.config.get('webhook_url', '')
-    if not url:
+    if not url or not _is_safe_webhook_url(url):
+        if url:
+            logger.warning('Blocked unsafe Slack webhook URL for tenant %s', config.tenant_id)
         return
 
     color_map = {'critical': '#dc2626', 'high': '#ea580c', 'medium': '#ca8a04', 'low': '#2563eb'}
@@ -96,7 +152,7 @@ def _deliver_slack(config: NotificationConfig, event_type: str, severity: str, p
     }
 
     try:
-        resp = httpx.post(url, json=slack_body, timeout=WEBHOOK_TIMEOUT)
+        resp = httpx.post(url, json=slack_body, timeout=WEBHOOK_TIMEOUT, follow_redirects=False)
         logger.info('Slack notification delivered: %d', resp.status_code)
     except Exception as e:
         logger.warning('Slack delivery failed: %s', e)

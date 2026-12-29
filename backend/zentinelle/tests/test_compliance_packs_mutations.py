@@ -49,9 +49,13 @@ class ListCompliancePacksTests(TestCase):
         payload = result.data['listCompliancePacks']
         self.assertTrue(payload['success'])
         names = {p['name'] for p in payload['packs']}
-        # The five packs documented in test_compliance_packs.py
+        # All compliance packs documented in test_compliance_packs.py
         self.assertEqual(
-            names, {'hipaa', 'soc2', 'gdpr', 'eu_ai_act', 'nist_ai_rmf'},
+            names,
+            {
+                'hipaa', 'soc2', 'gdpr', 'eu_ai_act', 'nist_ai_rmf',
+                'iso_42001', 'owasp_agentic', 'eu_ai_act_annex_iii',
+            },
         )
 
     def test_list_metadata_shape(self):
@@ -64,7 +68,7 @@ class ListCompliancePacksTests(TestCase):
     def test_list_unauthenticated_returns_empty(self):
         result = _exec(LIST_PACKS, context=anon_context())
         self.assertTrue(result.errors)
-        self.assertEqual(result.errors[0].extensions['code'], 'FORBIDDEN')
+        self.assertEqual(result.errors[0].extensions['code'], 'UNAUTHENTICATED')
 
 
 class ActivateCompliancePackTests(TestCase):
@@ -113,7 +117,7 @@ class ActivateCompliancePackTests(TestCase):
     def test_activate_unauthenticated_rejected(self):
         result = _exec(ACTIVATE_PACK, {'packId': 'hipaa'}, context=anon_context())
         self.assertTrue(result.errors)
-        self.assertEqual(result.errors[0].extensions['code'], 'FORBIDDEN')
+        self.assertEqual(result.errors[0].extensions['code'], 'UNAUTHENTICATED')
 
     def test_activate_scopes_policies_to_request_tenant(self):
         # Pack policies must be created under the *requesting user's* tenant_id,

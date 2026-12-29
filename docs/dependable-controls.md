@@ -33,7 +33,7 @@ Every independent policy composes by default. To request inheritance replacement
 
 Human approvals are issued by an operator through `POST /api/zentinelle/v1/approvals`; they bind tenant, workload, user, action, exact normalized context, current policy versions and a maximum five-minute expiry. Execution consumes them once, atomically. Old unbound tool tokens are rejected. Assistant mutations likewise require a server-issued proposal token bound to the actor and exact arguments.
 
-Hard monthly budgets accept `monthly_budget_usd` and the older `monthly_limit_usd`; conflicting settings are rejected. Admission charges are serialized and deduplicated by tenant, endpoint and request ID. Use an explicit positive output-token bound and a priced text model. Unknown pricing, multimodal, multiple candidates and provider-hosted tools cannot receive a hard-budget admission. Charges conservatively commit the upper bound until month end; agent telemetry cannot refund them. Trusted provider reconciliation, broader pricing coverage and refunds are tracked in [#338](https://github.com/calliopeai/zentinelle/issues/338). These controls govern requests that traverse the enforcement integration; deployment coverage and direct-provider bypass checks are tracked in [#333](https://github.com/calliopeai/zentinelle/issues/333).
+Hard monthly budgets accept `monthly_budget_usd` and the older `monthly_limit_usd`; conflicting settings are rejected. Admission charges are serialized and deduplicated by tenant, endpoint and request ID. Use an explicit positive output-token bound and a priced text model. Unknown pricing, multimodal, multiple candidates and provider-hosted tools cannot receive a hard-budget admission. Charges conservatively commit the upper bound until the call's usage is reconciled. Metered usage records the actual on the charge and raises the commitment when the call cost more than it reserved; it releases the rest only on a budget with `reconcile_with_reported_usage: true`, because agent telemetry is self-reported. Authenticated provider usage releases it on any budget. Prices come from one resolver over the model registry and the shipped catalog of published list prices (`services/model_prices.py`); model IDs match exactly, and an unpriced model cannot receive a hard-budget admission. Refunds are tracked in [#338](https://github.com/calliopeai/zentinelle/issues/338). These controls govern requests that traverse the enforcement integration; deployment coverage and direct-provider bypass checks are tracked in [#333](https://github.com/calliopeai/zentinelle/issues/333).
 
 ## Capture, retention and evidence
 
@@ -48,3 +48,29 @@ Audit retention removes only an expired contiguous prefix, leaving a signed boun
 Use `/api/zentinelle/v1/audit/export/?from=...&to=...&format=bundle` for a lossless NDJSON export with a final signed manifest. `verify_evidence_bundle(lines, tenant_id)` verifies count, byte digest, tenant and entry hashes without querying the database. The final manifest is required; interrupted, reordered or truncated downloads fail. Keep its selection and checkpoint with the evidence. Plain NDJSON remains lossless; CSV and CEF are convenience formats rather than complete cryptographic evidence.
 
 Compliance reports label matching enforcement as **configured**, with operating evidence **unverified**. Name, type, enabled state, scope, enforcement and expected configuration are checked. A configuration inventory does not establish BROCS maturity or compliance certification. Dated operating evidence and stable control ownership are tracked in [#337](https://github.com/calliopeai/zentinelle/issues/337).
+
+
+## Cognito and runtime SSO
+
+`GET /api/zentinelle/v1/auth/config` exposes only the runtime mode and whether
+OIDC is configured. The login page uses this endpoint, so the same frontend
+image supports local and SSO deployments. `AUTH_MODE=sso` rejects local password
+login; existing local deployments continue to support it.
+
+For Cognito, set `OIDC_GROUP_ROLE_MAPPING` to a nonempty JSON object such as
+`{"deployment-admins":"admin","deployment-readers":"viewer"}`. The claim
+name defaults to `cognito:groups` and can be changed with `OIDC_GROUPS_CLAIM`.
+Values are `admin`, `operator`, or `viewer`; the strongest matching role wins.
+Only groups in the verified ID token count. An invalid mapping, malformed group
+claim, or identity without a matching group is denied, unless
+`OIDC_DEFAULT_ROLE` is set to `viewer` or `operator`: then an identity in no
+mapped group signs in with that role. It is empty by default and never accepts
+`admin`, which only a mapped group grants. With no mapping, the
+existing scalar `OIDC_ROLE_CLAIM` behavior remains compatible. No account is
+linked to an existing local user by email.
+
+Register `/api/zentinelle/v1/auth/oidc/callback` at the deployment's public HTTPS
+origin as the client's callback, enable authorization code flow and
+`openid email profile`, and configure `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URI` on the backend. Cognito invitations
+and first-password changes happen in Cognito's hosted sign-in.

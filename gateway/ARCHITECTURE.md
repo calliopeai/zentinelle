@@ -51,6 +51,10 @@ The gateway tier scales independently from the Django backend:
 - **Stateless**: no sessions and no durable state. The only local state is a
   60-second in-memory cache of provider-key lookups, which any instance can
   rebuild, and the counters its cluster heartbeat reports. Any instance can handle any request.
+  Rate limits, budgets and policy are decided by Zentinelle per request, on
+  its shared Redis and database, so they hold across replicas.
+- **Drains on SIGTERM**: `/ready` fails first, requests in flight and streams
+  finish, then usage reports land (see the README's Scale-out and Draining).
 - **N+1 redundancy**: lose one instance, traffic routes to others.
 - **Independent scaling**: scale gateway tier based on request volume, backend based on policy complexity.
 - **Zero shared state**: provider keys come from Zentinelle per tenant, or
@@ -74,7 +78,7 @@ The gateway tier scales independently from the Django backend:
    502 and never falls back to the env key
 6. Gateway drops the client's credentials, injects the key and forwards to provider
 7. Gateway streams response back to agent
-8. After response: async report usage to Zentinelle /events (fire and forget)
+8. After response: async report usage to Zentinelle /events (retried, deduplicated by event_id, drained on shutdown)
 ```
 
 ## Provider Routing
@@ -109,7 +113,7 @@ real provider key is set in the provider's own header.
 SSE streaming is the default for LLM responses:
 - Detect `"stream": true` in request body
 - Forward each SSE chunk immediately via `Flusher`
-- Parse the final chunk for usage data (token counts)
+- Merge usage from every event that carries it (Anthropic splits it across message_start and message_delta)
 - Non-streaming: buffer full response, extract usage, forward
 
 ## Configuration (Environment Variables)
@@ -127,19 +131,26 @@ SSE streaming is the default for LLM responses:
 | `FAIL_OPEN` | `true` | Allow on policy check timeout |
 | `POLICY_TIMEOUT_MS` | `2000` | Policy check timeout |
 | `MAX_RESPONSE_BYTES` | `52428800` | 50MB response cap |
+| `SHUTDOWN_DELAY_SECONDS` | `5` | Serving with `/ready` failing after SIGTERM |
+| `DRAIN_TIMEOUT_SECONDS` | `20` | Time in-flight requests get to finish after that |
+| `METRICS_EMF_INTERVAL_SECONDS` | `0` | CloudWatch embedded metric format lines for the scaler; `0` off |
+| `METRICS_EMF_NAMESPACE` | `Zentinelle/Gateway` | Their CloudWatch namespace |
 | `HEARTBEAT_INTERVAL_SECONDS` | `60` | Cluster heartbeat interval until the answer names one; `0` turns it off, otherwise 10 to 3600 |
+| `ASTROLIFT_CONTROL_PLANE_URL` | - | Control plane that agent heartbeat and event routes pass straight through to (#445); unset turns it off |
 
 ## Cluster Heartbeat
 
 A gateway that Astrolift registered for a cluster reports on it (#391):
 `POST /api/zentinelle/v1/astrolift/clusters/{ZENTINELLE_CLUSTER_ID}/heartbeat`
-with `X-Zentinelle-Gateway-Credential` and `{"status", "version", "counters":
-{"requests", "blocked", "agents_seen"}}`. It runs when the cluster id and a
+with `X-Zentinelle-Gateway-Credential` and `{"status", "version", "instance",
+"counters": {"requests", "blocked", "agents_seen"}}`. It runs when the cluster id and a
 credential source are set, sends once at start, then waits the answer's
 `next_heartbeat_seconds` (clamped to 10s..1h) moved by up to a tenth either way.
 
 - Counters are running totals since the process started. Zentinelle stores
-  each beat's counters as they are, so a beat never resets them.
+  each beat's counters as they are, so a beat never resets them. `instance`
+  is the host name (the pod name); Zentinelle sums the latest totals of the
+  replicas heard from in the last five minutes (#398).
 - Status covers the window since the last delivered beat: request-time policy
   checks with no usable answer (transport error, timeout, 5xx, unreadable) and
   failed provider-key lookups. All of either failed: `unhealthy`; some:

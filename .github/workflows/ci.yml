@@ -58,13 +58,13 @@ jobs:
       CLICKHOUSE_URL: ""
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The backend support-matrix contract verifies the pinned SDK tree;
           # initialize it here so the test matches the clean CI checkout.
           submodules: recursive
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -73,6 +73,19 @@ jobs:
         run: |
           pip install pipenv
           pipenv install --dev --deploy --system || pipenv install --dev --system
+
+      # The image installs requirements.txt while this job installs
+      # Pipfile.lock. The two drifted once and the image stopped building
+      # while CI stayed green (#414), so the pins have to agree. Markers are
+      # left out: they are the pipenv version's formatting, not a pin.
+      - name: requirements.txt matches Pipfile.lock
+        working-directory: backend
+        run: |
+          pins() { grep -v '^-i ' | cut -d';' -f1 | sed 's/ *$//' | sort; }
+          if ! diff -u <(pins < requirements.txt) <(pipenv requirements | pins); then
+            echo "::error file=backend/requirements.txt::requirements.txt differs from Pipfile.lock; regenerate it with: cd backend && pipenv requirements > requirements.txt"
+            exit 1
+          fi
 
       # Step 1 of the checklist. A schema ordering violation or a bad import is
       # a service that does not come up on deploy, so it is checked before
@@ -107,9 +120,13 @@ jobs:
           python manage.py migrate zentinelle 0049 --database zentinelle --no-input
           python manage.py migrate zentinelle --database zentinelle --no-input
           # Dump and restore the complete database into a fresh CI database.
-          pg_dump "$DATABASE_URL" --format=custom --file=/tmp/zentinelle-ci.dump
+          # The tools run from the same postgres:16 image as the service: the
+          # runner's newer pg_dump writes settings (transaction_timeout) that a
+          # 16 server rejects on restore.
+          pg16() { docker run --rm --network host -v /tmp:/tmp postgres:16 "$@"; }
+          pg16 pg_dump "$DATABASE_URL" --format=custom --file=/tmp/zentinelle-ci.dump
           PGPASSWORD=zentinelle createdb "${DATABASE_URL##*/}_recovery" -h localhost -U zentinelle
-          pg_restore --exit-on-error --no-owner --dbname="${DATABASE_URL%/*}/$(basename "${DATABASE_URL##*/}")_recovery" /tmp/zentinelle-ci.dump
+          pg16 pg_restore --exit-on-error --no-owner --dbname="${DATABASE_URL%/*}/$(basename "${DATABASE_URL##*/}")_recovery" /tmp/zentinelle-ci.dump
           pip freeze --all | sort > /tmp/zentinelle-sbom.txt
           sbom_digest="sha256:$(sha256sum /tmp/zentinelle-sbom.txt | cut -d' ' -f1)"
           cat > /tmp/zentinelle-release-checks.json <<JSON
@@ -128,7 +145,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
 
       - name: Upload release evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zentinelle-release-evidence-${{ github.run_id }}
           path: |
@@ -137,13 +154,13 @@ jobs:
 
       - name: Attest release SBOM
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: backend/release-sbom-*.txt
 
       - name: Attest release qualification evidence
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: backend/release-qualification-*.json
 
@@ -154,7 +171,7 @@ jobs:
           flake8
           isort --check-only .
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.22'
 
@@ -171,6 +188,11 @@ jobs:
           # volume; one contract case reads it from there (#380).
           ZENTINELLE_GATEWAY_CREDENTIAL_FILE: /tmp/zentinelle-contract-gateway/gateway-credential
         run: |
+          # The backend refuses to start on empty or placeholder secrets, and
+          # the seed encrypts provider keys, so each run gets its own.
+          export SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')
+          export ZENTINELLE_BOOTSTRAP_SECRET=$(python -c 'import secrets; print(secrets.token_hex(32))')
+          export ZENTINELLE_SECRET_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
           mkdir -p -m 700 /tmp/zentinelle-contract-gateway
           python backend/manage.py prepare_schemas
           python backend/manage.py migrate --database default --no-input
@@ -190,9 +212,9 @@ jobs:
     name: Gateway
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.22'
 
@@ -204,15 +226,62 @@ jobs:
         working-directory: gateway
         run: go test -race ./...
 
+  security-scan:
+    name: Security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Python vulnerability scan (pip-audit)
+        working-directory: backend
+        continue-on-error: true
+        run: |
+          mkdir -p ../security-reports
+          rc=0
+          pip-audit -r requirements.txt --format cyclonedx-json --output ../security-reports/pip-audit-cyclonedx.json || rc=$?
+          pip-audit -r requirements.txt || rc=$?
+          exit "$rc"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Go vulnerability scan (govulncheck)
+        working-directory: gateway
+        continue-on-error: true
+        run: |
+          mkdir -p ../security-reports
+          rc=0
+          govulncheck -format json ./... > ../security-reports/govulncheck.json || rc=$?
+          govulncheck ./... || rc=$?
+          exit "$rc"
+
+      - name: Upload security scan reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zentinelle-security-reports-${{ github.run_id }}
+          path: security-reports/
+
   sdk:
     name: SDK contracts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -222,7 +291,7 @@ jobs:
         working-directory: sdk/java
         run: mvn -B test
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
 
@@ -236,11 +305,12 @@ jobs:
     name: Frontend
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          # Node 20 is end of life; graphql 17 and vitest need 22 or 24.
+          node-version: '24'
 
       - name: Install
         working-directory: frontend
@@ -250,6 +320,30 @@ jobs:
         # unnoticed too. Failing loudly is the point of committing a lockfile.
         run: npm ci
 
+      # Existing violations are recorded in eslint-suppressions.json; any new
+      # error fails, and so does a suppression whose violation was fixed
+      # (prune it with `npx eslint --prune-suppressions`).
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Format
+        working-directory: frontend
+        run: npm run format:check
+
+      # Includes graphql/operations.test.ts: every portal operation validated
+      # against graphql/schema.graphql, which the backend job keeps equal to
+      # the served schema (test_frontend_schema_snapshot.py).
+      - name: Tests
+        working-directory: frontend
+        run: npm test
+
+      # The catalog compiles as published. Rendering and the a11y checks of
+      # every story already ran in the Tests step (ui/test/stories.test.tsx).
+      - name: Storybook
+        working-directory: frontend
+        run: npm run build-storybook
+
       # The build, not just tsc. Local `tsc` has passed while the Next build
       # failed more than once — they do not check the same things.
       - name: Build
@@ -258,11 +352,7 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
 
-      - name: Approval inbox lint
-        working-directory: frontend
-        run: npx eslint 'app/(app)/approvals/page.tsx' lib/approvals.ts
-
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 

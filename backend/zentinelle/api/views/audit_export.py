@@ -82,9 +82,32 @@ def _stream_csv(queryset):
         buf.seek(0)
 
 
+def _cef_escape_header(value) -> str:
+    """Escape CEF header delimiters (backslash, pipe, newlines)."""
+    return (
+        str(value or '')
+        .replace('\\', '\\\\')
+        .replace('|', '\\|')
+        .replace('\r', ' ')
+        .replace('\n', ' ')
+    )
+
+
+def _cef_escape_ext(value) -> str:
+    """Escape CEF extension delimiters (backslash, equals, newlines)."""
+    return (
+        str(value or '')
+        .replace('\\', '\\\\')
+        .replace('=', '\\=')
+        .replace('\r', '\\r')
+        .replace('\n', '\\n')
+    )
+
+
 def _stream_cef(queryset):
     """Yield one CEF-formatted line per AuditLog record."""
     for record in queryset.iterator(chunk_size=500):
+        action_hdr = _cef_escape_header(record.action)
         line = (
             'CEF:0|Zentinelle|AuditLog|1.0'
             '|{action}|{action}|5'
@@ -92,12 +115,12 @@ def _stream_cef(queryset):
             ' resource={resource_type}/{resource_id}'
             ' ts={timestamp}\n'
         ).format(
-            action=record.action,
-            tenant_id=record.tenant_id,
-            ext_user_id=record.ext_user_id,
-            resource_type=record.resource_type,
-            resource_id=record.resource_id,
-            timestamp=record.timestamp.isoformat(),
+            action=action_hdr,
+            tenant_id=_cef_escape_ext(record.tenant_id),
+            ext_user_id=_cef_escape_ext(record.ext_user_id),
+            resource_type=_cef_escape_ext(record.resource_type),
+            resource_id=_cef_escape_ext(record.resource_id),
+            timestamp=_cef_escape_ext(record.timestamp.isoformat()),
         )
         yield line
 

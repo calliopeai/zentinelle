@@ -1,5 +1,7 @@
 """Transactional promotion checks for staged policy change sets."""
-from django.db import transaction
+from types import SimpleNamespace
+
+from django.db import router, transaction
 
 from zentinelle.models import (Policy, PolicyChangeAcknowledgement,
                                PolicyChangeSet)
@@ -38,9 +40,53 @@ def _snapshot(policy):
     }
 
 
-@transaction.atomic
+def _refuses(fields):
+    from zentinelle.services.actions import ACTION_DEFAULTS, can_refuse
+    rule = SimpleNamespace(action=fields.get('action', ACTION_DEFAULTS['action']),
+                           escalation=fields.get('escalation') or {})
+    return (fields.get('enabled', True) and fields.get('enforcement', Policy.Enforcement.ENFORCE)
+            == Policy.Enforcement.ENFORCE and can_refuse(rule))
+
+
+def weakening_changes(change):
+    """The changes after which a policy can no longer refuse a call (#413).
+
+    A new policy in enforce mode whose action only logs, alerts, warns or
+    steers reads as enforced and lets every call through, so it is flagged
+    too. Reviewers see these before they approve.
+    """
+    if not isinstance(change.changes, list):
+        return []
+    items = [item for item in change.changes if isinstance(item, dict)]
+    ids = [str(item['policy_id']) for item in items
+           if item.get('policy_id') and not str(item['policy_id']).startswith('new:')]
+    current = {str(p.id): p for p in Policy.objects.filter(tenant_id=change.tenant_id, id__in=ids)} if ids else {}
+    flagged = []
+    for item in items:
+        policy = current.get(str(item.get('policy_id')))
+        before = _snapshot(policy) if policy else None
+        after = {**(before or {}), **{key: item[key] for key in _MUTABLE_FIELDS if key in item}}
+        if before is None:
+            weakens = not _refuses(after) and _refuses({**after, 'action': 'block', 'escalation': {}})
+        else:
+            weakens = _refuses(before) and not _refuses(after)
+        if not weakens:
+            continue
+        flagged.append({'policy_id': str(item.get('policy_id') or ''), 'name': after.get('name', ''),
+                        'enforcement': after.get('enforcement', Policy.Enforcement.ENFORCE),
+                        'action': after.get('action', 'block')})
+    return flagged
+
+
 def promote_change_set(change_id, tenant_id, actor=''):
     """Apply an approved change set only if all base versions still match."""
+    # The models' own database: an atomic block on another alias leaves
+    # select_for_update outside any transaction.
+    with transaction.atomic(using=router.db_for_write(PolicyChangeSet)):
+        return _promote_change_set(change_id, tenant_id, actor)
+
+
+def _promote_change_set(change_id, tenant_id, actor):
     change = PolicyChangeSet.objects.select_for_update().get(
         id=change_id, tenant_id=tenant_id,
     )
@@ -109,9 +155,13 @@ def promote_change_set(change_id, tenant_id, actor=''):
     return change
 
 
-@transaction.atomic
 def rollback_change_set(change_id, tenant_id, actor=''):
     """Restore pre-promotion fields for a promoted change set."""
+    with transaction.atomic(using=router.db_for_write(PolicyChangeSet)):
+        return _rollback_change_set(change_id, tenant_id, actor)
+
+
+def _rollback_change_set(change_id, tenant_id, actor):
     change = PolicyChangeSet.objects.select_for_update().get(
         id=change_id, tenant_id=tenant_id,
     )

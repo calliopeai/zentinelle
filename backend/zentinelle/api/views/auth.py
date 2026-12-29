@@ -19,6 +19,8 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from zentinelle.api.permissions import PORTAL_AUTH
+from zentinelle.auth.mode import auth_mode
+from zentinelle.auth.oidc import _get_config
 from zentinelle.auth.roles import can_admin, can_mutate, can_view, get_role
 
 logger = logging.getLogger(__name__)
@@ -28,15 +30,20 @@ class LoginIPThrottle(SimpleRateThrottle):
     rate = '20/min'
 
     def get_cache_key(self, request, view):
-        return 'login-ip:' + request.META.get('REMOTE_ADDR', '')
+        # The client address, behind NUM_PROXIES trusted proxies. Behind a
+        # load balancer REMOTE_ADDR is the balancer, which made this one
+        # limit for every user at once.
+        return 'login-ip:' + self.get_ident(request)
 
 
 class LoginUserThrottle(SimpleRateThrottle):
     rate = '20/hour'
 
     def get_cache_key(self, request, view):
+        # Per account and client address: per account alone, anyone could
+        # lock a named user out for an hour with 20 bad passwords.
         username = str(request.data.get('username', '')).strip().casefold()
-        return 'login-user:' + hashlib.sha256(username.encode()).hexdigest()
+        return 'login-user:' + hashlib.sha256(f'{username}\n{self.get_ident(request)}'.encode()).hexdigest()
 
 
 class CSRFTokenView(APIView):
@@ -45,6 +52,21 @@ class CSRFTokenView(APIView):
 
     def get(self, request):
         response = Response({'csrf_token': get_token(request)})
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class AuthConfigView(APIView):
+    """Public runtime sign-in options. Never return provider credentials."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        config = _get_config()
+        response = Response({
+            'mode': auth_mode(),
+            'oidc_enabled': bool(config['discovery_url'] and config['client_id']),
+        })
         response['Cache-Control'] = 'no-store'
         return response
 
@@ -60,6 +82,9 @@ class LoginView(APIView):
     throttle_classes = [LoginIPThrottle, LoginUserThrottle]
 
     def post(self, request):
+        if auth_mode() == 'sso':
+            return Response({'error': 'Use single sign-on for this deployment'},
+                            status=status.HTTP_403_FORBIDDEN)
         username = request.data.get('username', '').strip()
         password = request.data.get('password', '')
 

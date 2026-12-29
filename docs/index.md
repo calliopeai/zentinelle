@@ -5,8 +5,8 @@
 
 Zentinelle sits between your AI agents and their LLM providers, enforcing policies, scanning content, logging activity, and giving you a real-time GRC portal — without modifying agent code.
 
-!!! success "v1.2.0 — Production Ready"
-    24 policy evaluators · 24+ LLM providers · Multi-cloud Terraform · 5 SDK languages · 3 framework plugins · MIT Licensed
+!!! success "v1.3.0 — MIT Open Core"
+    GRC, Observability & FinOps · 24 policy evaluators · Go LLM Gateway · 5 SDK languages · 16 framework plugins · MIT Licensed
 
 ## How it works
 
@@ -45,12 +45,12 @@ Three integration modes:
 
 **Reference**
 
-- [Architecture](wiki/Architecture.md)
-- [API Reference](wiki/API-Reference.md) — REST + GraphQL endpoints
-- [Policy Reference](wiki/Policy-Reference.md) — all 24 policy types
-- [SDK Guide](wiki/SDK-Guide.md) — Python, TypeScript, Go, Java, C#
-- [Compliance Frameworks](wiki/Compliance-Frameworks.md)
-- [Deployment Guide](wiki/Deployment-Guide.md) — Docker, Terraform, secrets
+- [Dependable Controls](dependable-controls.md) — enforcement, tenancy, audit & lifecycle guarantees
+- [Agent Host Protocol](agent-host.md) — AHP approvals, hooks & OTLP traces
+- [MITRE ATLAS Guardrails](atlas-guardrails.md) — threat & control evidence mapping
+- [Scale-Out Architecture](scale-out.md) — Temporal, ClickHouse & multi-cluster gateway
+- [Install Blueprints](install/aws-ecs.md) — AWS ECS, EKS & Kubernetes deployment guides
+- [SDKs & Plugins](https://github.com/calliopeai/zentinelle-sdk) — Python, TypeScript, Go, Java, C# + 16 plugins
 
 **Project**
 

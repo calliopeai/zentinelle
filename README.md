@@ -5,7 +5,7 @@
 Zentinelle sits between your AI agents and their LLM providers, enforcing policies, scanning content, logging activity, and giving you a real-time GRC portal — without modifying agent code.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.0-green.svg)]()
+[![Version](https://img.shields.io/badge/version-1.4.0-green.svg)]()
 
 ---
 
@@ -101,6 +101,10 @@ Three integration modes:
 git clone https://github.com/calliopeai/zentinelle
 cd zentinelle
 cp .env.example .env
+
+# Zentinelle refuses to start on empty or placeholder secrets. Generate them
+# and paste the three lines into .env:
+docker compose run --rm --no-deps backend python manage.py generate_secrets
 
 # Local authentication is the default; create an administrator after startup.
 docker compose up -d

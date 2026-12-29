@@ -8,12 +8,12 @@ import uuid
 from typing import Optional
 
 import strawberry
-from graphql_relay import from_global_id
 from strawberry.scalars import JSON
 
 from zentinelle.models import AgentEndpoint
 from zentinelle.models.tenant_config import TenantConfig
 from zentinelle.schema.auth_helpers import get_request_tenant_id
+from zentinelle.schema.global_id import from_global_id
 from zentinelle.schema.types import AgentEndpointType
 
 logger = logging.getLogger(__name__)
@@ -120,6 +120,14 @@ class UpdateEndpointStatusPayload:
     error: Optional[str] = None
 
 
+def _hub_identity_config_error(config):
+    """Refuse a hub_identity the backend must not call (T13), on write."""
+    if isinstance(config, dict) and 'hub_identity' in config:
+        from zentinelle.services.hub_identity import hub_identity_error
+        return hub_identity_error(config['hub_identity'])
+    return None
+
+
 def create_agent_endpoint(info: strawberry.types.Info, organization_id: uuid.UUID, input: CreateAgentEndpointInput) -> CreateAgentEndpointPayload:
     if not info.context.request.user.is_authenticated:
         return CreateAgentEndpointPayload(success=False, error="Authentication required")
@@ -135,6 +143,9 @@ def create_agent_endpoint(info: strawberry.types.Info, organization_id: uuid.UUI
     metadata, metadata_error = _normalize_endpoint_metadata(tenant_id, input.metadata)
     if metadata_error:
         return CreateAgentEndpointPayload(success=False, error=metadata_error)
+    config_error = _hub_identity_config_error(input.config)
+    if config_error:
+        return CreateAgentEndpointPayload(success=False, error=config_error)
 
     try:
         api_key, key_hash, key_prefix = AgentEndpoint.generate_api_key()
@@ -217,6 +228,9 @@ def update_agent_endpoint(info: strawberry.types.Info, input: UpdateAgentEndpoin
     if input.sub_organization_id is not None:
         endpoint.sub_organization_id_ext = input.sub_organization_id
     if input.config:
+        config_error = _hub_identity_config_error(input.config)
+        if config_error:
+            return UpdateAgentEndpointPayload(success=False, error=config_error)
         endpoint.config = input.config
 
     try:
@@ -291,10 +305,16 @@ def regenerate_endpoint_api_key(info: strawberry.types.Info, endpoint_id: strawb
 
     try:
         endpoint = _endpoint_for_caller(info, endpoint_id)
+        if endpoint.status in (AgentEndpoint.Status.TERMINATED, AgentEndpoint.Status.SUSPENDED):
+            return RegenerateEndpointApiKeyPayload(
+                success=False,
+                error=f"Cannot regenerate API key for {endpoint.status} endpoint",
+            )
 
         raw_key, key_hash, key_prefix = AgentEndpoint.generate_api_key()
         endpoint.api_key_hash = key_hash
         endpoint.api_key_prefix = key_prefix
+        endpoint.api_key_expires_at = None
         endpoint.save()
 
         return RegenerateEndpointApiKeyPayload(success=True, api_key=raw_key)
@@ -312,6 +332,12 @@ def update_endpoint_status(info: strawberry.types.Info, endpoint_id: strawberry.
 
         if status not in [s.value for s in AgentEndpoint.Status]:
             return UpdateEndpointStatusPayload(success=False, error=f"Invalid status: {status}")
+
+        if endpoint.status == AgentEndpoint.Status.TERMINATED and status != AgentEndpoint.Status.TERMINATED:
+            return UpdateEndpointStatusPayload(
+                success=False,
+                error="Terminated endpoints cannot transition to another status",
+            )
 
         endpoint.status = status
         # An administrator set the status, which supersedes an Astrolift

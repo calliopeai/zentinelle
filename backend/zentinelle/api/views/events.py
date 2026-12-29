@@ -4,8 +4,9 @@ POST /api/zentinelle/v1/events
 """
 import logging
 import uuid
+from datetime import timedelta
 
-from django.db import transaction
+from django.db import router, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -16,8 +17,10 @@ from rest_framework.views import APIView
 from zentinelle.api.auth import (ZentinelleAPIKeyAuthentication,
                                  get_endpoint_from_request)
 from zentinelle.api.serializers import EventsRequestSerializer
-from zentinelle.models import Event
+from zentinelle.models import Event, GatewayCredential
+from zentinelle.services import clickhouse_service
 from zentinelle.services.content_capture import capture_payload
+from zentinelle.services.usage_ingest import USAGE_EVENT_TYPES
 from zentinelle.temporal.client import start_task
 
 logger = logging.getLogger(__name__)
@@ -57,11 +60,39 @@ class EventsView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        gateway = self._reporting_gateway(request, auth_endpoint)
         return self.ingest(auth_endpoint, data['events'],
-                           identity=getattr(request, 'verified_hub_identity', None))
+                           identity=getattr(request, 'verified_hub_identity', None),
+                           usage_source='gateway' if gateway else 'agent',
+                           astrolift_cluster_id=gateway.astrolift_cluster_id if gateway else None)
 
-    def ingest(self, auth_endpoint, events, *, identity=None):
-        """The common authenticated ingest path for REST events and OTLP."""
+    @staticmethod
+    def _reporting_gateway(request, auth_endpoint):
+        """The gateway registration that reported these events, or None (#412).
+
+        Usage is the gateway's only with the gateway's own credential: the
+        agent key can post events too, so a `source` in the payload says
+        nothing. The credential has to be registered for the agent's tenant.
+        Without one, or with one that does not check out, the report is still
+        metered, as the agent's.
+        """
+        presented = request.META.get('HTTP_X_ZENTINELLE_GATEWAY_CREDENTIAL', '')
+        if not presented:
+            return None
+        credential = GatewayCredential.authenticate(presented)
+        if credential is None or not credential.registration.serves(auth_endpoint.tenant_id):
+            logger.warning('Usage reported for agent %s with a gateway credential that is unknown, revoked or '
+                           'not registered for tenant %s; recorded as the agent\'s',
+                           auth_endpoint.agent_id, auth_endpoint.tenant_id)
+            return None
+        return credential.registration
+
+    def ingest(self, auth_endpoint, events, *, identity=None, usage_source='agent', astrolift_cluster_id=None):
+        """The common authenticated ingest path for REST events and OTLP.
+
+        A usage event's `source` is `usage_source`, whatever the producer sent,
+        and its cluster is the reporting gateway's Astrolift cluster (#389).
+        """
         batch_id = f"batch_{uuid.uuid4().hex[:16]}"
 
         # Create event records. Producer IDs opt a delivery into durable
@@ -73,18 +104,23 @@ class EventsView(APIView):
             if isinstance(occurred_at, str):
                 occurred_at = parse_datetime(occurred_at) or timezone.now()
 
+            payload = capture_payload(event_data.get('payload', {}), auth_endpoint.tenant_id)
+            usage = event_data['type'] in USAGE_EVENT_TYPES
+            if usage and isinstance(payload, dict):
+                payload['source'] = usage_source
             event = Event(
                 tenant_id=auth_endpoint.tenant_id,
                 endpoint=auth_endpoint,
                 deployment_id_ext=auth_endpoint.deployment_id_ext,
                 event_type=event_data['type'],
                 event_category=event_data.get('category', Event.Category.TELEMETRY),
-                payload=capture_payload(event_data.get('payload', {}), auth_endpoint.tenant_id),
+                payload=payload,
                 user_identifier=identity['user_id'] if identity else event_data.get('user_id', ''),
                 occurred_at=occurred_at,
                 status=Event.Status.PENDING,
                 correlation_id=batch_id,
                 producer_event_id=event_data.get('event_id', ''),
+                astrolift_cluster_id=astrolift_cluster_id if usage else None,
             )
             if event.producer_event_id:
                 idempotent_events.append((event, event_data))
@@ -95,10 +131,13 @@ class EventsView(APIView):
         # get_or_create can safely resolve concurrent retries through the
         # database uniqueness constraint.
         created_events = Event.objects.bulk_create(event_objects)
+        # bulk_create sends no post_save, so these rows miss the signal's
+        # ClickHouse stream; the get_or_create rows below do get it.
+        self._stream_to_clickhouse(created_events, batch_id)
         duplicates = 0
         conflicts = []
         for event, _event_data in idempotent_events:
-            with transaction.atomic():
+            with transaction.atomic(using=router.db_for_write(Event)):
                 existing, created = Event.objects.get_or_create(
                     tenant_id=event.tenant_id,
                     endpoint=event.endpoint,
@@ -112,6 +151,7 @@ class EventsView(APIView):
                         'occurred_at': event.occurred_at,
                         'status': event.status,
                         'correlation_id': event.correlation_id,
+                        'astrolift_cluster_id': event.astrolift_cluster_id,
                     },
                 )
             if created:
@@ -154,6 +194,23 @@ class EventsView(APIView):
             existing.occurred_at != incoming.occurred_at,
             existing.payload != incoming.payload,
         ))
+
+    @staticmethod
+    def _stream_to_clickhouse(events: list[Event], batch_id: str):
+        """Stream bulk-created events to ClickHouse in one background batch."""
+        if not events or not clickhouse_service.is_configured():
+            return
+        from zentinelle.tasks.clickhouse_sync import stream_batch_to_clickhouse
+        try:
+            start_task(
+                stream_batch_to_clickhouse, event_ids=[str(e.id) for e in events],
+                workflow_id=batch_id,
+                start_delay=timedelta(seconds=1),  # Small delay to ensure DB commit
+                wait=False,
+            )
+        except Exception as e:
+            # Never block the ingest on the analytics stream
+            logger.warning(f"Failed to queue ClickHouse sync for {batch_id}: {e}")
 
     def _queue_events(self, events: list[Event]):
         """Queue events for async processing on Temporal."""

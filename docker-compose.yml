@@ -1,6 +1,6 @@
 services:
   nginx:
-    image: nginx:alpine
+    image: nginx:1.29
     ports:
       - "${NGINX_PORT:-8080}:80"
     volumes:
@@ -23,7 +23,10 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-zentinelle}
       - REDIS_URL=redis://redis:6379/0
       - TEMPORAL_ADDRESS=temporal:7233
-      - ZENTINELLE_BOOTSTRAP_SECRET=${ZENTINELLE_BOOTSTRAP_SECRET:-dev-bootstrap-secret}
+      # No default: the backend refuses to start without a strong one (.env).
+      - ZENTINELLE_BOOTSTRAP_SECRET=${ZENTINELLE_BOOTSTRAP_SECRET:-}
+      # nginx appends the client to X-Forwarded-For; login throttles read it.
+      - NUM_PROXIES=${NUM_PROXIES:-1}
     env_file:
       - .env
     depends_on:
@@ -91,6 +94,8 @@ services:
       - ZENTINELLE_URL=http://backend:8000
       - GATEWAY_PORT=8742
       - FAIL_OPEN=false
+      # One replica and no load balancer to notice it leaving.
+      - SHUTDOWN_DELAY_SECONDS=0
     env_file:
       - .env
     depends_on:
@@ -117,7 +122,7 @@ services:
     command: npm run dev -- --port 3000
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-bookworm
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-zentinelle}
       POSTGRES_USER: ${POSTGRES_USER:-zentinelle}
@@ -134,7 +139,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-bookworm
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -177,7 +182,7 @@ services:
   # Enable with: docker compose --profile analytics up
   clickhouse:
     profiles: ["analytics"]
-    image: clickhouse/clickhouse-server:24-alpine
+    image: clickhouse/clickhouse-server:24
     environment:
       CLICKHOUSE_DB: default
       CLICKHOUSE_USER: default

@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS audit_events (
     event_id         UUID,
     event_type       LowCardinality(String),
     event_category   LowCardinality(String),  -- 'audit_log' or 'agent_event'
-    organization_id  UUID,
-    user_id          Nullable(UUID),
+    organization_id  String,
+    user_id          Nullable(String),
     agent_id         Nullable(String),         -- AgentEndpoint.agent_id (slug)
     action           LowCardinality(String),
     resource_type    LowCardinality(String),
@@ -41,7 +41,7 @@ SETTINGS index_granularity = 8192;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS audit_events_hourly_counts (
     hour             DateTime,
-    organization_id  UUID,
+    organization_id  String,
     event_type       LowCardinality(String),
     event_category   LowCardinality(String),
     event_count      UInt64
@@ -69,7 +69,7 @@ GROUP BY hour, organization_id, event_type, event_category;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS audit_events_agent_daily (
     day              Date,
-    organization_id  UUID,
+    organization_id  String,
     agent_id         String,
     event_type       LowCardinality(String),
     event_count      UInt64
@@ -98,7 +98,7 @@ GROUP BY day, organization_id, agent_id, event_type;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS audit_events_org_daily (
     day              Date,
-    organization_id  UUID,
+    organization_id  String,
     event_category   LowCardinality(String),
     event_count      UInt64
 )
@@ -116,3 +116,52 @@ SELECT
     count()              AS event_count
 FROM audit_events
 GROUP BY day, organization_id, event_category;
+
+
+-- =============================================================================
+-- LLM Usage Ledger Table (#572 / #584)
+-- FinOps canonical usage ledger with ReplacingMergeTree deduplication by
+-- (tenant_id, occurred_at, request_id).
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS llm_usage_ledger (
+    tenant_id           String,
+    request_id          String,
+    agent_id            String,
+    provider            LowCardinality(String),
+    model               LowCardinality(String),
+    input_tokens        UInt64,
+    output_tokens       UInt64,
+    cache_read_tokens   UInt64,
+    cache_write_tokens  UInt64,
+    reasoning_tokens    UInt64,
+    cost_usd            Decimal64(6),
+    occurred_at         DateTime64(3, 'UTC')
+)
+ENGINE = ReplacingMergeTree()
+PARTITION BY toYYYYMM(occurred_at)
+ORDER BY (tenant_id, occurred_at, request_id)
+SETTINGS index_granularity = 8192;
+
+
+-- =============================================================================
+-- OpenTelemetry Spans Table (#572 / #584)
+-- Stores ingested OTLP spans with ReplacingMergeTree deduplication by
+-- (tenant_id, trace_id, span_id).
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS otel_spans (
+    tenant_id             String,
+    trace_id              String,
+    span_id               String,
+    parent_span_id        String,
+    session_id            String,
+    agent_id              String,
+    span_name             String,
+    duration_ms           Float64,
+    status                Int32,
+    telemetry_attributes  String,
+    occurred_at           DateTime64(3, 'UTC')
+)
+ENGINE = ReplacingMergeTree()
+PARTITION BY toYYYYMM(occurred_at)
+ORDER BY (tenant_id, trace_id, span_id)
+SETTINGS index_granularity = 8192;

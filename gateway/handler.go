@@ -3,10 +3,12 @@ package main
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -21,6 +23,12 @@ type Gateway struct {
 	keys       *providerKeyCache
 	credential *gatewayCredential
 	stats      *gatewayStats
+	mcpDigests *mcpDigestStore
+
+	// draining is set on SIGTERM: /ready fails from then on, so the load
+	// balancer stops sending this replica new requests while it finishes
+	// the ones it has.
+	draining atomic.Bool
 }
 
 // NewGateway creates a new Gateway with the given configuration.
@@ -30,6 +38,7 @@ func NewGateway(cfg *Config) *Gateway {
 		keys:       newProviderKeyCache(providerKeyCacheTTL, providerKeyCacheMaxEntries),
 		credential: newGatewayCredential(cfg.GatewayCredential, cfg.GatewayCredentialFile),
 		stats:      newGatewayStats(maxAgentsSeen),
+		mcpDigests: newMCPDigestStore(),
 		client: &http.Client{
 			// No global timeout — streaming responses can take minutes.
 			// Per-request timeouts are handled by context.
@@ -51,8 +60,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.handleHealth(w, r)
 		return
 	}
+	if r.URL.Path == "/ready" {
+		g.handleReady(w, r)
+		return
+	}
 	if r.URL.Path == "/metrics" {
 		handleMetrics(w, r)
+		return
+	}
+	if g.isControlPlaneRoute(r) {
+		g.handlePassthrough(w, r)
 		return
 	}
 
@@ -61,6 +78,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	atomic.AddInt64(&metricActiveConnections, 1)
 	defer atomic.AddInt64(&metricActiveConnections, -1)
 	g.stats.requests.Add(1)
+
+	if strings.HasPrefix(r.URL.Path, "/mcp/") {
+		g.handleMCPProxy(w, r)
+		return
+	}
 
 	g.handleProxy(w, r)
 }
@@ -84,6 +106,23 @@ func (g *Gateway) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"status":    "ok",
 		"providers": envProviders,
 	})
+}
+
+// handleReady is the readiness check: 503 once the replica is draining.
+// /health stays 200 meanwhile, since a draining replica is not a dead one
+// and restarting it would cut the requests it is finishing.
+func (g *Gateway) handleReady(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "GET only")
+		return
+	}
+	status, code := "ready", http.StatusOK
+	if g.draining.Load() {
+		status, code = "draining", http.StatusServiceUnavailable
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"status": status})
 }
 
 func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
@@ -115,6 +154,25 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, "unknown_route", fmt.Sprintf("no provider matches path %s", r.URL.Path))
 		return
 	}
+	// Gemini names the model in the path, and the policy check reads it from
+	// there. A dot segment would let the path the policy sees name one model
+	// (models/cheap/../expensive) while the provider, normalising it, serves
+	// another, so the path is resolved here, before the route check, and the
+	// resolved one is forwarded.
+	if provider.Name == "google" || provider.Name == "bedrock" || provider.Name == "azure_openai" {
+		upstreamPath = path.Clean(upstreamPath)
+	}
+	if !IsInferenceRoute(provider, r.Method, upstreamPath) {
+		logJSON("warn", "path not allowed", map[string]interface{}{
+			"request_id": requestID,
+			"provider":   provider.Name,
+			"method":     r.Method,
+			"path":       r.URL.Path,
+		})
+		writeJSONError(w, http.StatusForbidden, "path_not_allowed",
+			fmt.Sprintf("only %s inference requests are proxied", provider.Name))
+		return
+	}
 
 	// 3. Read request body
 	maxRequestBytes := g.cfg.MaxResponseBytes
@@ -140,8 +198,20 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 4. Extract model name from request body for policy context
-	model := extractModel(body, provider.Name)
+	// The policy check reads the body as text. A compressed body would reach
+	// the provider with its content unread by every input filter.
+	// Every value is checked: the header is forwarded as sent, so a second
+	// Content-Encoding line after an "identity" one would reach the provider.
+	for _, enc := range r.Header.Values("Content-Encoding") {
+		if enc = strings.TrimSpace(enc); enc != "" && !strings.EqualFold(enc, "identity") {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "unsupported_content_encoding",
+				"compressed request bodies cannot be inspected; send the body uncompressed")
+			return
+		}
+	}
+
+	// 4. Extract model name for policy context
+	model := extractModel(body, provider.Name, upstreamPath)
 
 	// 5. Policy check
 	policyStart := time.Now()
@@ -170,6 +240,33 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 5b. Active FinOps: budget-aware model downgrade (#583) and automatic
+	// Anthropic prompt-cache injection (#595).
+	if policyResult.DowngradeModel != "" {
+		if newBody, origModel, rewritten := rewriteRequestModel(body, policyResult.DowngradeModel); rewritten {
+			body = newBody
+			model = policyResult.DowngradeModel
+			w.Header().Set("X-Zentinelle-Model-Downgraded", fmt.Sprintf("%s->%s", origModel, policyResult.DowngradeModel))
+			logJSON("info", "model downgraded by policy", map[string]interface{}{
+				"request_id":      requestID,
+				"provider":        provider.Name,
+				"original_model":  origModel,
+				"downgrade_model": policyResult.DowngradeModel,
+			})
+		}
+	}
+	if g.cfg.AutoPromptCache && (provider.Name == "anthropic" || strings.Contains(upstreamPath, "/messages")) {
+		if newBody, injected := injectAnthropicPromptCache(body, g.cfg.AutoPromptCacheMinChars); injected {
+			body = newBody
+			w.Header().Set("X-Zentinelle-Prompt-Cache-Injected", "true")
+			logJSON("info", "prompt cache control injected", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"model":      model,
+			})
+		}
+	}
+
 	// 6. Resolve the provider key: the tenant's stored key, or the gateway's
 	// own where that fallback is allowed. Never the client's (#380).
 	apiKey, keySource, keyErr := g.resolveProviderKey(r.Context(), agentKey, provider.Name)
@@ -188,7 +285,48 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 7. Build upstream URL
-	upstreamURL := provider.BaseURL + upstreamPath
+	upstreamBaseURL := provider.BaseURL
+	if upstreamOverride == "" {
+		if configured := strings.TrimRight(strings.TrimSpace(g.cfg.BaseURLForProvider(provider.Name)), "/"); configured != "" {
+			upstreamBaseURL = configured
+		}
+	}
+	var bedrockCreds bedrockCredentials
+	var bedrockRegion string
+	if provider.Name == "bedrock" {
+		var parseErr error
+		bedrockCreds, parseErr = parseBedrockCredentials(apiKey)
+		if parseErr != nil {
+			logJSON("error", "invalid bedrock credentials", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"error":      parseErr.Error(),
+			})
+			writeJSONError(w, http.StatusServiceUnavailable, "invalid_provider_credentials", "configured Bedrock credentials are invalid")
+			return
+		}
+		var regionErr error
+		bedrockRegion, regionErr = resolveBedrockRegion(bedrockCreds, r.Header.Get("X-Zentinelle-Bedrock-Region"))
+		if regionErr != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_bedrock_region", regionErr.Error())
+			return
+		}
+		upstreamBaseURL = bedrockUpstreamBaseURL(provider, bedrockRegion)
+	}
+	if upstreamBaseURL == "" {
+		logJSON("error", "provider base URL not configured", map[string]interface{}{
+			"request_id": requestID,
+			"provider":   provider.Name,
+		})
+		writeJSONError(w, http.StatusServiceUnavailable, "provider_not_configured",
+			fmt.Sprintf("no upstream endpoint configured for provider %s", provider.Name))
+		return
+	}
+	wirePath := upstreamPath
+	if provider.Name == "bedrock" {
+		wirePath = encodeBedrockModelPath(upstreamPath)
+	}
+	upstreamURL := upstreamBaseURL + wirePath
 	if query := withoutKeyParam(r.URL.RawQuery); query != "" {
 		upstreamURL += "?" + query
 	}
@@ -220,13 +358,36 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Inject provider auth
-	upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
+	// Ensure Content-Length matches the (possibly rewritten) request body.
+	if len(body) > 0 {
+		upstreamReq.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	}
 
-	// Set Host header to upstream hostname
-	parsed, _ := url.Parse(provider.BaseURL)
+	// Ask for an uncompressed response, whatever the client accepts. The
+	// gateway reads every response to meter it and, where a filter applies,
+	// to inspect it; a gzip body read as text meters nothing and hides its
+	// content from the filter. SDKs send Accept-Encoding: gzip by default.
+	upstreamReq.Header.Set("Accept-Encoding", "identity")
+
+	// Set Host header to upstream hostname before signing (SigV4 signs Host).
+	parsed, _ := url.Parse(upstreamBaseURL)
 	if parsed != nil {
 		upstreamReq.Host = parsed.Host
+	}
+
+	// Inject provider auth
+	if provider.Name == "bedrock" {
+		if signErr := applyBedrockAuth(upstreamReq, body, bedrockCreds, bedrockRegion, time.Now()); signErr != nil {
+			logJSON("error", "failed to sign bedrock request", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"error":      signErr.Error(),
+			})
+			writeJSONError(w, http.StatusInternalServerError, "upstream_auth_error", "failed to authenticate Bedrock request")
+			return
+		}
+	} else if apiKey != "" {
+		upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
 	}
 
 	// Forward request ID
@@ -234,7 +395,8 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 
 	// 9. Forward request
 	upstreamStart := time.Now()
-	streaming := isStreamingRequest(body, r.Header.Get("Accept"))
+	streaming := isStreamingRequest(body, r.Header.Get("Accept")) ||
+		(provider.Name == "bedrock" && strings.HasSuffix(upstreamPath, "/converse-stream"))
 
 	logJSON("info", "forwarding request", map[string]interface{}{
 		"request_id": requestID,
@@ -268,36 +430,62 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// actually exists — which is why the request-time check reports it.
 	var respBody []byte
 	isStream := streaming || isStreamingResponse(upstreamResp.Header.Get("Content-Type"))
+	contentEncoding := upstreamResp.Header.Get("Content-Encoding")
+
+	// meter reports what the provider billed for this call. It runs on every
+	// path that got a response, including the ones that never deliver it: a
+	// withheld, uninspectable, abandoned or oversize response was still paid
+	// for. The body may be partial; whatever usage it carries is counted.
+	meter := func(decoded []byte, outcome string) UsageData {
+		usage := ExtractUsage(decoded, provider.Name)
+		ReportUsage(g.cfg, agentKey, g.credential.current(), provider.Name, model, usage,
+			time.Since(start).Milliseconds(), requestID, upstreamResp.StatusCode, outcome)
+		return usage
+	}
 
 	if policyResult.OutputFilterRequired {
 		respBody, err = bufferResponse(upstreamResp, g.cfg.MaxResponseBytes)
+		var inspected []byte
+		if err == nil {
+			inspected, err = decodeBody(contentEncoding, respBody, g.cfg.MaxResponseBytes)
+		}
 		if err != nil {
+			logJSON("warn", "response could not be inspected", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"error":      err.Error(),
+			})
+			partial, _ := decodeBody(contentEncoding, respBody, g.cfg.MaxResponseBytes)
+			meter(partial, outcomeInspectionFailed)
 			writeJSONError(w, http.StatusBadGateway, "inspection_failed", "response could not be inspected")
 			return
 		}
-		if err == nil {
-			output := string(respBody)
-			if isStream {
-				output = sseText(respBody)
-			}
 
-			outcome := CheckOutputPolicy(r.Context(), g.cfg, agentKey, provider.Name, model, output)
-			if !outcome.Allowed {
-				logJSON("warn", "response withheld by output filter", map[string]interface{}{
-					"request_id": requestID,
-					"provider":   provider.Name,
-					"model":      model,
-					"reason":     outcome.Reason,
-				})
-				// Nothing has been written yet, so this is a clean refusal
-				// rather than a truncated answer.
-				g.stats.blocked.Add(1)
-				writeJSONError(w, http.StatusForbidden, "output_filtered", outcome.Reason)
-				return
-			}
-
-			err = deliverBuffered(w, upstreamResp, respBody)
+		output := string(inspected)
+		if isStream {
+			output = extractStreamText(upstreamResp.Header.Get("Content-Type"), inspected)
 		}
+
+		outputPolicyStart := time.Now()
+		outcome := CheckOutputPolicy(r.Context(), g.cfg, agentKey, provider.Name, model, output, requestID)
+		metricPolicyCheckDuration.observe("", time.Since(outputPolicyStart).Seconds())
+		g.stats.policyChecked(r.Context(), agentKey, outcome)
+		if !outcome.Allowed {
+			logJSON("warn", "response withheld by output filter", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"model":      model,
+				"reason":     outcome.Reason,
+			})
+			// Nothing has been written yet, so this is a clean refusal
+			// rather than a truncated answer.
+			g.stats.blocked.Add(1)
+			meter(inspected, outcomeOutputFiltered)
+			writeJSONError(w, http.StatusForbidden, "output_filtered", outcome.Reason)
+			return
+		}
+
+		err = deliverBuffered(w, upstreamResp, respBody)
 	} else if isStream {
 		respBody, err = streamResponse(w, upstreamResp, g.cfg.MaxResponseBytes)
 	} else {
@@ -306,8 +494,12 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 
 	latencyMs := time.Since(start).Milliseconds()
 
+	outcome := outcomeCompleted
 	if err != nil {
-		if _, ok := err.(*responseTooLargeError); ok {
+		var clientErr *clientWriteError
+		switch {
+		case errors.As(err, new(*responseTooLargeError)):
+			outcome = outcomeResponseTooLarge
 			logJSON("error", "response too large", map[string]interface{}{
 				"request_id": requestID,
 				"provider":   provider.Name,
@@ -315,7 +507,15 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 			})
 			// Response already partially written — can't change status code.
 			// Log and move on.
-		} else {
+		case errors.As(err, &clientErr) || r.Context().Err() != nil:
+			outcome = outcomeClientDisconnected
+			logJSON("warn", "client went away before the response completed", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"error":      err.Error(),
+			})
+		default:
+			outcome = outcomeUpstreamReadFailed
 			logJSON("error", "response forwarding failed", map[string]interface{}{
 				"request_id": requestID,
 				"provider":   provider.Name,
@@ -337,24 +537,64 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		"model":           model,
 		"upstream_status": upstreamResp.StatusCode,
 		"latency_ms":      latencyMs,
+		"outcome":         outcome,
 	})
 
 	// 11. Async usage reporting, and the interaction itself
+	decoded, _ := decodeBody(contentEncoding, respBody, g.cfg.MaxResponseBytes)
+	usage := meter(decoded, outcome)
 	if len(respBody) > 0 {
-		usage := ExtractUsage(respBody, provider.Name)
-		if usage.PromptTokens > 0 || usage.CompletionTokens > 0 {
-			ReportUsage(g.cfg, agentKey, provider.Name, model, usage, latencyMs, requestID)
-		}
 		// Reuses the bodies already in hand — the request was read to extract
 		// the model, the response to extract usage — so a trace costs no extra
 		// buffering.
 		LogInteraction(g.cfg, agentKey, provider.Name, model,
-			body, respBody, isStream, usage, latencyMs, requestID)
+			body, decoded, isStream, usage, latencyMs, requestID)
 	}
 }
 
-// extractModel pulls the model name from the request body.
-func extractModel(body []byte, providerName string) string {
+// extractModel pulls the model name from the request.
+//
+// Gemini names the model in the path (/v1beta/models/gemini-2.5-pro:
+// generateContent) and never in the body, so for Google the path is the
+// authority. Reading only the body left every Gemini call with no model, and
+// so with no pricing, no model policy and no hard budget that could pass.
+func extractModel(body []byte, providerName string, upstreamPath string) string {
+	if providerName == "bedrock" {
+		if _, rest, ok := strings.Cut(upstreamPath, "/model/"); ok {
+			if end := strings.Index(rest, "/"); end >= 0 {
+				rest = rest[:end]
+			}
+			if unescaped, err := url.PathUnescape(rest); err == nil && unescaped != "" {
+				return unescaped
+			}
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+
+	if providerName == "azure_openai" {
+		if _, rest, ok := strings.Cut(upstreamPath, "/openai/deployments/"); ok {
+			if end := strings.Index(rest, "/"); end >= 0 {
+				rest = rest[:end]
+			}
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+
+	if providerName == "google" {
+		if _, rest, ok := strings.Cut(upstreamPath, "/models/"); ok {
+			if end := strings.IndexAny(rest, ":/"); end >= 0 {
+				rest = rest[:end]
+			}
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+
 	if len(body) == 0 {
 		return ""
 	}

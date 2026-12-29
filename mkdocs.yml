@@ -44,12 +44,18 @@ extra_css:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Install by blueprint (AWS):
+    - Overview: install/index.md
+    - Standalone on ECS: install/standalone-ecs.md
+    - Inside Astrolift: install/in-astrolift.md
+    - Full stack: install/full-stack.md
   - Tech Stack: tech-stack.md
   - Reference:
     - Overview: wiki/Home.md
     - Architecture: wiki/Architecture.md
     - API Reference: wiki/API-Reference.md
     - Agent Host Contract: agent-host.md
+    - Scale-out and Draining: scale-out.md
     - Policy Reference: wiki/Policy-Reference.md
     - SDK Guide: wiki/SDK-Guide.md
     - Compliance Frameworks: wiki/Compliance-Frameworks.md

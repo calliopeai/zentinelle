@@ -32,10 +32,13 @@ logger = logging.getLogger(__name__)
 # keeps a busy Astrolift panel from turning into a per-render aggregate query.
 CACHE_TTL_SECONDS = 60
 
+# Sum disjoint token components (never add ai_total_tokens alongside input/output,
+# which double-counts every call 2x).
 TOKEN_METRIC_TYPES = (
     'ai_input_tokens',
     'ai_output_tokens',
-    'ai_total_tokens',
+    'ai_cache_read_tokens',
+    'ai_cache_write_tokens',
 )
 
 
