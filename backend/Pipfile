@@ -21,6 +21,7 @@ pyjwt = {extras = ["crypto"], version = ">=2.15.0"}
 django-filter = "*"
 bcrypt = "*"
 boto3 = "*"
+python-dateutil = "<3.0.0"
 pyyaml = "*"
 certifi = "*"
 
