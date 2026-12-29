@@ -139,6 +139,10 @@ from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
 from zentinelle.api.views.metrics import PrometheusMetricsView
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.otlp import OtlpTracesView
+from zentinelle.api.views.policy_gitops import (PolicyManifestApplyView,
+                                                PolicyManifestDiffView,
+                                                PolicyManifestSimulateView,
+                                                PolicyManifestView)
 from zentinelle.api.views.pseudonymize import (PseudonymizeRestoreView,
                                                PseudonymizeView)
 from zentinelle.api.views.runtime_settings import (
@@ -304,6 +308,12 @@ urlpatterns = [
 
     # Risk register trend
     path('risks/trend', RiskTrendView.as_view(), name='risks-trend'),
+
+    # Policy-as-Code GitOps & Shadow Simulator (#589)
+    path('policies/manifest', PolicyManifestView.as_view(), name='policy-manifest'),
+    path('policies/manifest/diff', PolicyManifestDiffView.as_view(), name='policy-manifest-diff'),
+    path('policies/manifest/apply', PolicyManifestApplyView.as_view(), name='policy-manifest-apply'),
+    path('policies/manifest/simulate', PolicyManifestSimulateView.as_view(), name='policy-manifest-simulate'),
 
     # Policy version history & diff
     path('policies/<uuid:policy_id>/history/', PolicyHistoryListView.as_view(), name='policy-history'),
