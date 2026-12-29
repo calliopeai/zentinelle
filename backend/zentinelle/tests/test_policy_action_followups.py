@@ -188,7 +188,7 @@ class EscalationCountingTests(TestCase):
                                 decided_by='operator')
         self.assertEqual(self.peek(policy, scope), 0)
 
-        second = evaluate(host_key, context)
+        second = evaluate(host_key, {**context, 'tool_input': {'path': '/tmp/second'}})
         self.assertEqual(second['decision'], 'ask')
         decide_approval_request(tenant_id=TENANT, request_id=second['approval']['request_id'], approve=False,
                                 decided_by='operator')
