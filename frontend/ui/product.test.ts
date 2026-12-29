@@ -1,9 +1,13 @@
 import { activeFor } from "@calliopelabs/ui";
 import { describe, expect, it } from "vitest";
 
+import en from "@/messages/en.json";
+
 import {
+  INTERIM_PAGES,
   ROLE_CAPABILITIES,
   ZENTINELLE_NAV,
+  interimTabs,
   navFor,
   zentinelle,
 } from "./product";
@@ -33,7 +37,7 @@ describe("Zentinelle navigation (ui-overhaul-ia §4)", () => {
       expect(functionsOf(nav)).not.toContain("providers");
       expect(functionsOf(nav)).toContain("approvals");
     }
-    expect(functionsOf(navFor(ROLE_CAPABILITIES.admin))).toHaveLength(23);
+    expect(functionsOf(navFor(ROLE_CAPABILITIES.admin))).toHaveLength(24);
   });
 
   it("keeps the Astrolift deeplinks inside their areas", () => {
@@ -43,10 +47,37 @@ describe("Zentinelle navigation (ui-overhaul-ia §4)", () => {
       fn: "agents",
     });
     expect(activeFor(nav, "/risk")).toEqual({ area: "risk", fn: "risks" });
-    expect(activeFor(nav, "/governance")).toEqual({
+    expect(activeFor(nav, "/assistant")).toEqual({
       area: "overview",
       fn: "overview",
     });
     expect(activeFor(nav, "/agents/approvals")?.fn).toBe("approvals");
+  });
+});
+
+describe("navigation copy", () => {
+  const copy = en.shell.nav as Record<string, Record<string, string>>;
+
+  it("names every area, function and interim tab in en as the model does", () => {
+    for (const area of ZENTINELLE_NAV) {
+      expect(copy.areas[area.key], area.key).toBe(area.label);
+      for (const fn of area.groups.flatMap((g) => g.functions)) {
+        expect(copy.functions[fn.key], fn.key).toBe(fn.label);
+      }
+    }
+    for (const page of Object.values(INTERIM_PAGES).flat()) {
+      expect(copy.tabs[page.key], page.key).toBe(page.label);
+    }
+  });
+});
+
+describe("interim tabs", () => {
+  const admin = ROLE_CAPABILITIES.admin;
+
+  it("are empty now that every area has its screens", () => {
+    expect(interimTabs("/agents", admin)).toEqual([]);
+    expect(
+      interimTabs("/settings/retention", ROLE_CAPABILITIES.viewer),
+    ).toEqual([]);
   });
 });

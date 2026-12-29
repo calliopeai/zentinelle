@@ -16,11 +16,14 @@ import threading
 import time
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from typing import Optional
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from temporalio.client import Client
 from temporalio.exceptions import WorkflowAlreadyStartedError
+from temporalio.service import TLSConfig
 
 from zentinelle.temporal.registry import DEFAULT_TIMEOUT_SECONDS, Task
 from zentinelle.temporal.workflows import TaskInput, TaskWorkflow
@@ -57,8 +60,49 @@ def task_input(task: Task, args=(), kwargs=None) -> TaskInput:
     )
 
 
+def _tls_material(name: str) -> Optional[bytes]:
+    """A TEMPORAL_TLS_* setting as PEM bytes: the value itself, or the file it names.
+
+    Errors name the setting and never quote its value, which may be a private key.
+    """
+    value = str(getattr(settings, name, "") or "").strip()
+    if not value:
+        return None
+    if value.startswith("-----BEGIN "):
+        return value.encode()
+    try:
+        return Path(value).read_bytes()
+    except OSError as exc:
+        raise ImproperlyConfigured(f"{name} is neither PEM text nor a readable file ({exc.strerror})") from None
+
+
+def tls_config() -> Optional[TLSConfig]:
+    """The client's TLSConfig from TEMPORAL_TLS_*, or None when none is set."""
+    ca = _tls_material("TEMPORAL_TLS_CA")
+    cert = _tls_material("TEMPORAL_TLS_CERT")
+    key = _tls_material("TEMPORAL_TLS_KEY")
+    server_name = str(getattr(settings, "TEMPORAL_TLS_SERVER_NAME", "") or "").strip()
+    if (cert is None) != (key is None):
+        # Half a client identity is a typo: connecting without it would only
+        # surface when the server turns the connection away.
+        raise ImproperlyConfigured("TEMPORAL_TLS_CERT and TEMPORAL_TLS_KEY are a pair: set both or neither")
+    if ca is None and cert is None and not server_name:
+        return None
+    return TLSConfig(
+        server_root_ca_cert=ca,
+        domain=server_name or None,
+        client_cert=cert,
+        client_private_key=key,
+    )
+
+
 async def connect() -> Client:
-    return await Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE)
+    tls = tls_config()
+    return await Client.connect(
+        settings.TEMPORAL_ADDRESS,
+        namespace=settings.TEMPORAL_NAMESPACE,
+        tls=tls if tls is not None else False,
+    )
 
 
 def _event_loop() -> asyncio.AbstractEventLoop:

@@ -1,38 +1,38 @@
 "use client";
 
-import { Input, Section } from "@calliopelabs/ui";
+import { Field, Input, Section, Select, Switch } from "@calliopelabs/ui";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
-import {
-  FormActions,
-  FormField,
-  Select,
-  useSaveState,
-} from "./components/FormField";
-import { SwitchField } from "../../shared/SwitchField";
+import { FormActions, useSaveState } from "./components/FormField";
 import {
   changedKeys,
-  provenanceHint,
   splitList,
   type RuntimeActions,
   type RuntimeSnapshot,
+  useSettingsLabels,
 } from "./model";
+
+type Translate = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
 
 export interface RuntimeFormProps {
   snapshot: RuntimeSnapshot;
   onStage: RuntimeActions["onStage"];
 }
 
-const CAPTURE = [
-  { value: "metadata", label: "Metadata only" },
-  { value: "redacted", label: "Redacted content" },
-  { value: "full", label: "Full content" },
+const CAPTURE = (t: Translate) => [
+  { value: "metadata", label: t("metadataOnly") },
+  { value: "redacted", label: t("redactedContent") },
+  { value: "full", label: t("fullContent") },
 ];
 
-const VISIBILITY = [
-  { value: "enabled_only", label: "Enabled models" },
-  { value: "all_registered", label: "All registered models" },
-  { value: "approved_only", label: "Models a policy approves" },
+const VISIBILITY = (t: Translate) => [
+  { value: "enabled_only", label: t("enabledModels") },
+  { value: "all_registered", label: t("allRegisteredModels") },
+  { value: "approved_only", label: t("modelsAPolicyApproves") },
 ];
 
 /**
@@ -42,6 +42,8 @@ const VISIBILITY = [
  * applied. Bounds are the server's (SETTING_SCHEMA).
  */
 export function RuntimeForm({ snapshot, onStage }: RuntimeFormProps) {
+  const t = useTranslations("settings.runtimeForm");
+  const { provenanceHint } = useSettingsLabels();
   const s = snapshot.settings;
   const initial = {
     content_capture_mode: s.content_capture_mode,
@@ -67,12 +69,12 @@ export function RuntimeForm({ snapshot, onStage }: RuntimeFormProps) {
   const refreshError =
     values.discovery_refresh_seconds < 300 ||
     values.discovery_refresh_seconds > 86400
-      ? "From 300 to 86,400 seconds."
+      ? t("from300To86400")
       : null;
   return (
     <Section
-      title="Runtime"
-      description="Capture, model discovery and the defaults agents get when no policy says otherwise."
+      title={t("runtime")}
+      description={t("captureModelDiscoveryAndThe")}
     >
       <form
         className="grid max-w-3xl gap-4"
@@ -90,113 +92,98 @@ export function RuntimeForm({ snapshot, onStage }: RuntimeFormProps) {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label="Content capture"
+          <Field
+            label={t("contentCapture")}
             hint={hint("content_capture_mode")}
           >
-            {(control) => (
-              <Select
-                {...control}
-                options={CAPTURE}
-                value={values.content_capture_mode}
-                onChange={(e) => update("content_capture_mode", e.target.value)}
-              />
-            )}
-          </FormField>
-          <FormField label="Model visibility" hint={hint("model_visibility")}>
-            {(control) => (
-              <Select
-                {...control}
-                options={VISIBILITY}
-                value={values.model_visibility}
-                onChange={(e) => update("model_visibility", e.target.value)}
-              />
-            )}
-          </FormField>
-          <FormField
-            label="Model discovery, every (seconds)"
+            <Select
+              options={CAPTURE(t)}
+              value={values.content_capture_mode}
+              onValueChange={(v) => update("content_capture_mode", v)}
+              className="w-full"
+            />
+          </Field>
+          <Field label={t("modelVisibility")} hint={hint("model_visibility")}>
+            <Select
+              options={VISIBILITY(t)}
+              value={values.model_visibility}
+              onValueChange={(v) => update("model_visibility", v)}
+              className="w-full"
+            />
+          </Field>
+          <Field
+            label={t("modelDiscoveryEverySeconds")}
             hint={hint("discovery_refresh_seconds")}
             error={refreshError}
           >
-            {(control) => (
-              <Input
-                {...control}
-                type="number"
-                min={300}
-                max={86400}
-                value={values.discovery_refresh_seconds}
-                onChange={(e) =>
-                  update("discovery_refresh_seconds", Number(e.target.value))
-                }
-              />
-            )}
-          </FormField>
-          <FormField
-            label="Default rate limit, per minute"
+            <Input
+              type="number"
+              min={300}
+              max={86400}
+              value={values.discovery_refresh_seconds}
+              onChange={(e) =>
+                update("discovery_refresh_seconds", Number(e.target.value))
+              }
+            />
+          </Field>
+          <Field
+            label={t("defaultRateLimitPerMinute")}
             hint={hint("default_rate_limit_per_minute")}
           >
-            {(control) => (
-              <Input
-                {...control}
-                type="number"
-                min={1}
-                max={100000}
-                value={values.default_rate_limit_per_minute}
-                onChange={(e) =>
-                  update(
-                    "default_rate_limit_per_minute",
-                    Number(e.target.value),
-                  )
-                }
-              />
-            )}
-          </FormField>
-          <FormField
-            label="Default budget (cents)"
+            <Input
+              type="number"
+              min={1}
+              max={100000}
+              value={values.default_rate_limit_per_minute}
+              onChange={(e) =>
+                update("default_rate_limit_per_minute", Number(e.target.value))
+              }
+            />
+          </Field>
+          <Field
+            label={t("defaultBudgetCents")}
             hint={hint("default_budget_cents") ?? "0 means no default budget."}
           >
-            {(control) => (
-              <Input
-                {...control}
-                type="number"
-                min={0}
-                max={100000000}
-                value={values.default_budget_cents}
-                onChange={(e) =>
-                  update("default_budget_cents", Number(e.target.value))
-                }
-              />
-            )}
-          </FormField>
-          <FormField
-            label="Taxonomy extensions"
+            <Input
+              type="number"
+              min={0}
+              max={100000000}
+              value={values.default_budget_cents}
+              onChange={(e) =>
+                update("default_budget_cents", Number(e.target.value))
+              }
+            />
+          </Field>
+          <Field
+            label={t("taxonomyExtensions")}
             hint={
-              hint("taxonomy_extensions") ??
-              "Comma separated, such as project:phoenix, client:acme."
+              hint("taxonomy_extensions") ?? t("commaSeparatedSuchAsProject")
             }
           >
-            {(control) => (
-              <Input
-                {...control}
-                placeholder="project:phoenix, client:acme"
-                value={values.taxonomy_extensions}
-                onChange={(e) => update("taxonomy_extensions", e.target.value)}
-              />
-            )}
-          </FormField>
+            <Input
+              placeholder={t("projectPhoenixClientAcme")}
+              value={values.taxonomy_extensions}
+              onChange={(e) => update("taxonomy_extensions", e.target.value)}
+            />
+          </Field>
         </div>
-        <SwitchField
-          label="Require approval for containment"
-          description="Suspend, revoke and tool containment wait for a person to approve the exact action."
-          checked={values.control_approval_required}
-          onCheckedChange={(checked) =>
-            update("control_approval_required", checked)
-          }
-        />
+        <Field
+          label={t("requireApprovalForContainment")}
+          hint={t("suspendRevokeAndToolContainment")}
+          orientation="horizontal"
+          className="py-2"
+        >
+          <Switch
+            checked={values.control_approval_required}
+            onCheckedChange={(checked) =>
+              update("control_approval_required", checked)
+            }
+          />
+        </Field>
         <FormActions
-          submitLabel="Stage changes"
+          submitLabel={t("stageChanges")}
           pendingLabel="Staging"
-          savedLabel="Staged for approval"
+          savedLabel={t("stagedForApproval")}
           disabled={Object.keys(changes).length === 0 || Boolean(refreshError)}
           {...save}
         >

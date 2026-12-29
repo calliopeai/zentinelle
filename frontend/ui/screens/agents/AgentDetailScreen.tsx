@@ -6,30 +6,34 @@ import {
   StatusBadge,
   areaSwitcher,
   type TabNavItem,
+  DefinitionList,
 } from "@calliopelabs/ui";
 import { BotIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 
 import { navFor } from "../../product";
-import { DefinitionList } from "../../shared/DefinitionList";
 import {
   AGENT_HEALTH_TONE,
   AGENT_STATUS_TONE,
   agentHref,
-  agentTypeLabel,
   formatTime,
   toneOf,
-  words,
+  useAgentLabels,
 } from "./format";
 
-/** The agent tabs, in the IA's order (§4.2). Paths are the Astrolift deeplinks. */
+/**
+ * The agent tabs, in the IA's order (§4.2), named by `agents.detail.tabs`.
+ * Paths are the Astrolift deeplinks.
+ */
 export const AGENT_TABS = [
-  { key: "activity", label: "Activity" },
-  { key: "interactions", label: "Interactions" },
-  { key: "usage", label: "Usage" },
-  { key: "compliance", label: "Compliance" },
-  { key: "controls", label: "Controls", requires: "admin" },
-  { key: "policies", label: "Policies" },
+  { key: "activity" },
+  { key: "interactions" },
+  { key: "usage" },
+  { key: "effectiveness" },
+  { key: "compliance" },
+  { key: "controls", requires: "admin" },
+  { key: "policies" },
 ] as const;
 
 export type AgentTab = (typeof AGENT_TABS)[number]["key"];
@@ -79,15 +83,18 @@ export function AgentDetailScreen({
   capabilities,
   children,
 }: AgentDetailScreenProps) {
+  const t = useTranslations("agents.detail");
+  const c = useTranslations("common");
+  const labels = useAgentLabels();
   const nav = navFor(capabilities);
   const crumbs = [areaSwitcher(nav, "agents", "agents")];
   const tabs: TabNavItem[] = AGENT_TABS.filter(
-    (t) => !("requires" in t) || capabilities.includes(t.requires),
-  ).map((t) => ({
-    key: t.key,
-    label: t.label,
-    href: agentHref(agentId, t.key),
-    active: t.key === tab,
+    (item) => !("requires" in item) || capabilities.includes(item.requires),
+  ).map((item) => ({
+    key: item.key,
+    label: t(`tabs.${item.key}`),
+    href: agentHref(agentId, item.key),
+    active: item.key === tab,
   }));
 
   if (state === "notFound")
@@ -95,21 +102,17 @@ export function AgentDetailScreen({
       <PageFrame crumbs={crumbs} title={agentId}>
         <EmptyState
           icon={<BotIcon />}
-          title="Agent not found"
-          description={`No agent with the id ${agentId} is registered in this organization. An agent deployed from Astrolift AI uses its deployment slug as its id.`}
+          title={t("notFound.title")}
+          description={t("notFound.description", { agentId })}
           actionHref="/agents"
-          actionLabel="All agents"
+          actionLabel={t("notFound.action")}
         />
       </PageFrame>
     );
   if (state === "error")
     return (
       <PageFrame crumbs={crumbs} title={agentId}>
-        <ErrorState
-          title="Could not load the agent"
-          error={error}
-          onRetry={onRetry}
-        />
+        <ErrorState title={t("error")} error={error} onRetry={onRetry} />
       </PageFrame>
     );
 
@@ -125,10 +128,10 @@ export function AgentDetailScreen({
         agent ? (
           <span className="flex gap-2">
             <StatusBadge tone={toneOf(AGENT_STATUS_TONE, agent.status)}>
-              {words(agent.status)}
+              {labels.status(agent.status)}
             </StatusBadge>
             <StatusBadge tone={toneOf(AGENT_HEALTH_TONE, agent.health)}>
-              {words(agent.health)}
+              {labels.health(agent.health)}
             </StatusBadge>
           </span>
         ) : undefined
@@ -138,44 +141,60 @@ export function AgentDetailScreen({
       }
       description={agent?.description || undefined}
       tabs={tabs}
-      tabsLabel="Agent"
+      tabsLabel={t("tabsLabel")}
     >
       {agent ? (
         <DefinitionList
-          columns={3}
-          fallback="None"
+          columns={2}
           items={[
-            { term: "Type", value: agentTypeLabel(agent.agentType) },
-            { term: "Group", value: agent.groupName },
-            { term: "Deployment", value: agent.deploymentName, mono: true },
             {
-              term: "Last heartbeat",
-              value: agent.lastHeartbeat
-                ? formatTime(agent.lastHeartbeat)
-                : "Never",
-              mono: true,
+              term: t("facts.type"),
+              description: labels.type(agent.agentType) || null,
             },
-            { term: "Owner", value: agent.owner },
+            { term: t("facts.group"), description: agent.groupName || null },
             {
-              term: "API key",
-              value: agent.apiKeyPrefix ? `${agent.apiKeyPrefix}…` : null,
-              mono: true,
+              term: t("facts.deployment"),
+              description: agent.deploymentName ? (
+                <span className="font-mono text-xs">
+                  {agent.deploymentName}
+                </span>
+              ) : null,
             },
             {
-              term: "Capabilities",
-              value: agent.capabilities.length
+              term: t("facts.heartbeat"),
+              description: (
+                <span className="font-mono text-xs">
+                  {agent.lastHeartbeat
+                    ? formatTime(agent.lastHeartbeat)
+                    : c("never")}
+                </span>
+              ),
+            },
+            { term: t("facts.owner"), description: agent.owner || null },
+            {
+              term: t("facts.apiKey"),
+              description: agent.apiKeyPrefix ? (
+                <span className="font-mono text-xs">{`${agent.apiKeyPrefix}…`}</span>
+              ) : null,
+            },
+            {
+              term: t("facts.capabilities"),
+              description: agent.capabilities.length
                 ? agent.capabilities.join(", ")
                 : null,
             },
             {
-              term: "Registered",
-              value: formatTime(agent.createdAt),
-              mono: true,
+              term: t("facts.registered"),
+              description: agent.createdAt ? (
+                <span className="font-mono text-xs">
+                  {formatTime(agent.createdAt)}
+                </span>
+              ) : null,
             },
           ]}
         />
       ) : (
-        <LoadingState label="Loading the agent" rows={2} />
+        <LoadingState label={t("loading")} rows={2} />
       )}
       {children}
     </PageFrame>

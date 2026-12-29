@@ -1,20 +1,15 @@
 "use client";
 
-import { Section } from "@calliopelabs/ui";
+import { Field, Section, Select, Switch } from "@calliopelabs/ui";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
+import { FormActions, useSaveState } from "./components/FormField";
 import {
-  FormActions,
-  FormField,
-  Select,
-  useSaveState,
-} from "./components/FormField";
-import { SwitchField } from "../../shared/SwitchField";
-import {
-  ENFORCEMENT_MODES,
   type Organization,
   type OrganizationUpdate,
   type Save,
+  useSettingsLabels,
 } from "./model";
 
 export interface EnforcementFormProps {
@@ -27,6 +22,8 @@ export function EnforcementForm({
   organization,
   onSave,
 }: EnforcementFormProps) {
+  const t = useTranslations("settings.enforcementForm");
+  const { ENFORCEMENT_MODES } = useSettingsLabels();
   const settings = organization.settings ?? {};
   const initial = {
     defaultPolicyMode: settings.default_policy_mode ?? "monitor",
@@ -39,8 +36,8 @@ export function EnforcementForm({
     values.auditLogging !== initial.auditLogging;
   return (
     <Section
-      title="Enforcement"
-      description="Defaults for policies that do not set their own."
+      title={t("enforcement")}
+      description={t("defaultsForPoliciesThatDo")}
     >
       <form
         className="grid max-w-2xl gap-4"
@@ -49,34 +46,37 @@ export function EnforcementForm({
           void save.run(() => onSave(values));
         }}
       >
-        <FormField
-          label="Default enforcement mode"
-          hint="New policies start in this mode. Monitor records what a policy would have done without acting."
+        <Field
+          label={t("defaultEnforcementMode")}
+          hint={t("newPoliciesStartInThis")}
           className="sm:max-w-sm"
         >
-          {(control) => (
-            <Select
-              {...control}
-              value={values.defaultPolicyMode}
-              options={ENFORCEMENT_MODES}
-              onChange={(event) => {
-                save.reset();
-                setValues({ ...values, defaultPolicyMode: event.target.value });
-              }}
-            />
-          )}
-        </FormField>
-        <SwitchField
-          label="Audit logging"
-          description="Record every policy decision in the audit log, for compliance review."
-          checked={values.auditLogging}
-          onCheckedChange={(auditLogging) => {
-            save.reset();
-            setValues({ ...values, auditLogging });
-          }}
-        />
+          <Select
+            value={values.defaultPolicyMode}
+            options={ENFORCEMENT_MODES}
+            onValueChange={(defaultPolicyMode) => {
+              save.reset();
+              setValues({ ...values, defaultPolicyMode });
+            }}
+            className="w-full"
+          />
+        </Field>
+        <Field
+          label={t("auditLogging")}
+          hint={t("recordEveryPolicyDecisionIn")}
+          orientation="horizontal"
+          className="py-2"
+        >
+          <Switch
+            checked={values.auditLogging}
+            onCheckedChange={(auditLogging) => {
+              save.reset();
+              setValues({ ...values, auditLogging });
+            }}
+          />
+        </Field>
         <FormActions
-          submitLabel="Save enforcement"
+          submitLabel={t("saveEnforcement")}
           disabled={!dirty}
           {...save}
         />

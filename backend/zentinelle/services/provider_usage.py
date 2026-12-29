@@ -80,7 +80,7 @@ def _usage_map_in(obj):
     for key in ('usage', 'usageMetadata'):
         if isinstance(obj.get(key), dict):
             return obj[key]
-    for wrapper in ('response', 'message'):
+    for wrapper in ('response', 'message', 'metadata'):
         inner = obj.get(wrapper)
         if isinstance(inner, dict) and isinstance(inner.get('usage'), dict):
             return inner['usage']
@@ -106,7 +106,7 @@ def _parse_usage_map(usage, provider):
         counts['cache_read'] = _int(usage, 'cache_read_input_tokens')
         counts['prompt'] = _int(usage, 'input_tokens') + counts['cache_write'] + counts['cache_read']
         counts['completion'] = _int(usage, 'output_tokens')
-    elif provider == 'openai':
+    elif provider in ('openai', 'openrouter'):
         # The Responses API names the same counts input_tokens and output_tokens.
         counts['prompt'] = _int(usage, 'prompt_tokens') or _int(usage, 'input_tokens')
         counts['completion'] = _int(usage, 'completion_tokens') or _int(usage, 'output_tokens')
@@ -114,6 +114,13 @@ def _parse_usage_map(usage, provider):
         for details in ('prompt_tokens_details', 'input_tokens_details'):
             if isinstance(usage.get(details), dict) and not counts['cache_read']:
                 counts['cache_read'] = _int(usage[details], 'cached_tokens')
+    elif provider in ('bedrock', 'aws_bedrock'):
+        # Bedrock Converse reports uncached inputTokens beside cacheReadInputTokens
+        # and cacheWriteInputTokens; outputTokens includes reasoning tokens.
+        counts['cache_write'] = _int(usage, 'cacheWriteInputTokens')
+        counts['cache_read'] = _int(usage, 'cacheReadInputTokens')
+        counts['prompt'] = _int(usage, 'inputTokens') + counts['cache_write'] + counts['cache_read']
+        counts['completion'] = _int(usage, 'outputTokens')
     elif provider in ('google', 'vertex'):
         # Gemini bills thinking as output and tool-use prompts as input, and
         # counts neither in candidatesTokenCount or promptTokenCount.

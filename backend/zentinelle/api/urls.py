@@ -27,6 +27,7 @@ Agent-facing REST endpoints:
 - GET  /api/zentinelle/v1/astrolift/usage       (install credential: its agents' usage)
 - GET  /api/zentinelle/v1/astrolift/policies
 - GET  /api/zentinelle/v1/astrolift/audit
+- GET  /api/zentinelle/v1/astrolift/health      (install credential: its health card)
 - GET  /api/zentinelle/v1/approvals/requests/{request_id}   (poll a held action)
 - GET  /api/zentinelle/v1/effective-policy/{user_id}
 - GET  /api/zentinelle/v1/prompts
@@ -95,6 +96,9 @@ from zentinelle.api.views import (AcknowledgeAlertView, AgentControlView,
                                   SystemPromptsView,
                                   TelemetryDeliveryHealthView,
                                   ViolationsListView)
+from zentinelle.api.views.ai_bom import AIBomView
+from zentinelle.api.views.approval_chatops import (ApprovalChatOpsPreviewView,
+                                                   ApprovalQuorumEvaluateView)
 from zentinelle.api.views.approvals import (ApprovalIssueView,
                                             ApprovalRequestDecisionView,
                                             ApprovalRequestListView,
@@ -117,20 +121,37 @@ from zentinelle.api.views.astrolift_clusters import (
 from zentinelle.api.views.astrolift_enforcement import (
     AstroliftEnforcementOutcomeView, AstroliftEnforcementView)
 from zentinelle.api.views.astrolift_reads import (AstroliftAuditView,
+                                                  AstroliftHealthView,
                                                   AstroliftPoliciesView,
                                                   AstroliftUsageView)
 from zentinelle.api.views.atlas import AtlasControlMapView
-from zentinelle.api.views.auth import (CSRFTokenView, LoginView, LogoutView,
-                                       MeView)
+from zentinelle.api.views.audit_integrity import (GdprDsarExportView,
+                                                  WormCheckpointView)
+from zentinelle.api.views.auth import (AuthConfigView, CSRFTokenView,
+                                       LoginView, LogoutView, MeView)
+from zentinelle.api.views.delegation import DelegationIssueView
+from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
+                                                FleetEffectivenessView,
+                                                FunctionalAssertionView)
+from zentinelle.api.views.focus_export import FocusExportView
 from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
                                                     LLMProviderKeysView)
+from zentinelle.api.views.loop_siem import LoopCheckView, SiemExportView
+from zentinelle.api.views.metrics import PrometheusMetricsView
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.otlp import OtlpTracesView
+from zentinelle.api.views.policy_gitops import (PolicyManifestApplyView,
+                                                PolicyManifestDiffView,
+                                                PolicyManifestSimulateView,
+                                                PolicyManifestView)
+from zentinelle.api.views.pseudonymize import (PseudonymizeRestoreView,
+                                               PseudonymizeView)
 from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsChangesView, RuntimeSettingsChangeTransitionView,
     RuntimeSettingsRollbackView, RuntimeSettingsView)
+from zentinelle.api.views.traces import TraceDetailView, TraceListView
 from zentinelle.auth.oidc import OIDCCallbackView, OIDCLoginView
 
 app_name = 'zentinelle'
@@ -139,15 +160,19 @@ urlpatterns = [
     # Platform health (Kubernetes probes)
     path('health', HealthView.as_view(), name='health'),
     path('ready', ReadyView.as_view(), name='ready'),
+    path('metrics', PrometheusMetricsView.as_view(), name='prometheus-metrics'),
     path('telemetry/health', TelemetryDeliveryHealthView.as_view(), name='telemetry-health'),
 
     # Portal auth (session-based, httpOnly cookies)
     path('approvals', ApprovalIssueView.as_view(), name='approval-issue'),
+    path('approvals/chatops/preview', ApprovalChatOpsPreviewView.as_view(), name='approval-chatops-preview'),
+    path('approvals/quorum/evaluate', ApprovalQuorumEvaluateView.as_view(), name='approval-quorum-evaluate'),
     # Held actions (#377): the requesting agent polls; operators list and decide.
     path('approvals/requests', ApprovalRequestListView.as_view(), name='approval-request-list'),
     path('approvals/requests/<uuid:request_id>', ApprovalRequestStatusView.as_view(), name='approval-request'),
     path('approvals/requests/<uuid:request_id>/decision', ApprovalRequestDecisionView.as_view(),
          name='approval-request-decision'),
+    path('auth/config', AuthConfigView.as_view(), name='auth-config'),
     path('auth/csrf', CSRFTokenView.as_view(), name='auth-csrf'),
     path('auth/login', LoginView.as_view(), name='auth-login'),
     path('auth/logout', LogoutView.as_view(), name='auth-logout'),
@@ -188,6 +213,10 @@ urlpatterns = [
     path('threats/atlas', AtlasControlMapView.as_view(), name='atlas-control-map'),
     path('evidence/controls', ControlEvidenceView.as_view(), name='control-evidence'),
     path('budgets/showback', BudgetShowbackView.as_view(), name='budget-showback'),
+    path('finops/focus', FocusExportView.as_view(), name='finops-focus-export'),
+    path('effectiveness', FleetEffectivenessView.as_view(), name='fleet-effectiveness'),
+    path('effectiveness/assert', FunctionalAssertionView.as_view(), name='functional-assertion'),
+    path('agent/<str:agent_id>/effectiveness', AgentEffectivenessView.as_view(), name='agent-effectiveness'),
     path('models/route-canary', ModelRouteCanaryView.as_view(), name='model-route-canary'),
     path('models/route-canary/<uuid:canary_id>/rollback', ModelRouteCanaryRollbackView.as_view(), name='model-route-canary-rollback'),
     path('controls/brocs', BrocsControlMapView.as_view(), name='brocs-control-map'),
@@ -207,12 +236,17 @@ urlpatterns = [
     path('secrets/<str:agent_id>', SecretsView.as_view(), name='secrets-agent'),
     path('events', EventsView.as_view(), name='events'),
     path('otlp/v1/traces', OtlpTracesView.as_view(), name='otlp-traces'),
+    path('traces', TraceListView.as_view(), name='traces-list'),
+    path('traces/<str:trace_id>', TraceDetailView.as_view(), name='traces-detail'),
     path('astrolift/agents/<str:agent_id>/enforcements', AstroliftEnforcementView.as_view(), name='astrolift-enforcements'),
     path('astrolift/agents/<str:agent_id>/enforcements/<uuid:action_id>/outcome', AstroliftEnforcementOutcomeView.as_view(), name='astrolift-enforcement-outcome'),
     path('astrolift/agents/<str:agent_id>/evaluate', AstroliftAgentEvaluateView.as_view(), name='astrolift-agent-evaluate'),
     path('astrolift/agents/<str:agent_id>/approvals/<uuid:request_id>/decision', AstroliftAgentApprovalView.as_view(), name='astrolift-agent-approval'),
     path('heartbeat', HeartbeatView.as_view(), name='heartbeat'),
     path('evaluate', EvaluateView.as_view(), name='evaluate'),
+    path('pseudonymize', PseudonymizeView.as_view(), name='pseudonymize'),
+    path('pseudonymize/restore', PseudonymizeRestoreView.as_view(), name='pseudonymize-restore'),
+    path('delegation/issue', DelegationIssueView.as_view(), name='delegation-issue'),
     # The Go gateway reads the agent's tenant's stored provider key (#380).
     path('gateway/provider-key', GatewayProviderKeyView.as_view(), name='gateway-provider-key'),
 
@@ -236,6 +270,8 @@ urlpatterns = [
     path('astrolift/usage', AstroliftUsageView.as_view(), name='astrolift-usage'),
     path('astrolift/policies', AstroliftPoliciesView.as_view(), name='astrolift-policies'),
     path('astrolift/audit', AstroliftAuditView.as_view(), name='astrolift-audit-read'),
+    # ...and the health card's counts, budgets, gateways and version (astrolift-app#2436).
+    path('astrolift/health', AstroliftHealthView.as_view(), name='astrolift-health'),
 
     # Policy endpoints
     path('effective-policy', EffectivePolicyView.as_view(), name='effective-policy'),
@@ -257,6 +293,9 @@ urlpatterns = [
     path('agent/<slug:agent_id>/summary', AgentSummaryView.as_view(), name='agent-summary'),
 
     # Compliance export endpoints
+    path('compliance/ai-bom', AIBomView.as_view(), name='compliance-ai-bom'),
+    path('compliance/worm-checkpoint', WormCheckpointView.as_view(), name='compliance-worm-checkpoint'),
+    path('compliance/dsar', GdprDsarExportView.as_view(), name='compliance-dsar'),
     path('export/violations.csv', ExportViolationsCSVView.as_view(), name='export-violations-csv'),
     path('export/compliance-report.csv', ExportComplianceReportCSVView.as_view(), name='export-compliance-csv'),
     path('export/summary.json', ComplianceReportSummaryView.as_view(), name='export-summary'),
@@ -267,6 +306,10 @@ urlpatterns = [
     # SIEM audit export
     path('audit/export/', AuditExportView.as_view(), name='audit-export'),
 
+    # Observability: runaway loop detection & SIEM event export (#591)
+    path('observability/loop-check', LoopCheckView.as_view(), name='observability-loop-check'),
+    path('observability/export/siem', SiemExportView.as_view(), name='observability-siem-export'),
+
     # Retention status
     path('retention/status/', RetentionStatusView.as_view(), name='retention-status'),
     path('retention/erase', PrivacyEraseView.as_view(), name='retention-erase'),
@@ -274,6 +317,12 @@ urlpatterns = [
 
     # Risk register trend
     path('risks/trend', RiskTrendView.as_view(), name='risks-trend'),
+
+    # Policy-as-Code GitOps & Shadow Simulator (#589)
+    path('policies/manifest', PolicyManifestView.as_view(), name='policy-manifest'),
+    path('policies/manifest/diff', PolicyManifestDiffView.as_view(), name='policy-manifest-diff'),
+    path('policies/manifest/apply', PolicyManifestApplyView.as_view(), name='policy-manifest-apply'),
+    path('policies/manifest/simulate', PolicyManifestSimulateView.as_view(), name='policy-manifest-simulate'),
 
     # Policy version history & diff
     path('policies/<uuid:policy_id>/history/', PolicyHistoryListView.as_view(), name='policy-history'),

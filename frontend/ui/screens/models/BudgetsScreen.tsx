@@ -8,22 +8,24 @@ import {
   useUI,
   type Column,
   type StatusTone,
+  Stat,
 } from "@calliopelabs/ui";
-import { CoinsIcon, RefreshCwIcon } from "lucide-react";
+import { CoinsIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { SelectField } from "../../shared/SelectField";
-import { KpiTile, KpiRow } from "../../shared/KpiTile";
 import { formatCount, formatUsd } from "../../shared/figures";
-import { fixedList } from "../../shared/table";
+import { useListController } from "../../shared/list-controller";
 import {
   BUDGET_POLICIES_HREF,
-  SHOWBACK_GROUPS,
+  NEW_BUDGET_POLICY_HREF,
   type ShowbackEntry,
   type ShowbackGroup,
   type ShowbackReport,
   type ShowbackStatus,
+  useBudgetLabels,
 } from "./budgets";
-import { areaCrumbs, usageTabs } from "./frame";
+import { areaCrumbs, useModelsFrame } from "./frame";
 
 export interface BudgetsScreenProps {
   capabilities: readonly string[];
@@ -61,14 +63,37 @@ export function BudgetsScreen({
   onRefresh,
   locale = "en",
 }: BudgetsScreenProps) {
+  const { SHOWBACK_GROUPS } = useBudgetLabels();
+  const t = useTranslations("models.budgetsScreen");
+  const { usageTabs } = useModelsFrame();
   const { Link } = useUI();
+  const canMutate = capabilities.includes("mutate");
   const entries = report?.entries ?? [];
+  const totalRequests = entries.reduce((s, e) => s + e.requests, 0);
   const pending = entries.reduce((s, e) => s + e.unreconciled_requests, 0);
+  const reconciledRequests = Math.max(0, totalRequests - pending);
+  const reconciledPct =
+    totalRequests > 0
+      ? Math.round((reconciledRequests / totalRequests) * 100)
+      : 100;
+  const totalCommitted =
+    report?.totals.committed_usd ??
+    entries.reduce((s, e) => s + e.committed_usd, 0);
+  const reportedRatioPct =
+    report?.totals.actual_usd != null && totalCommitted > 0
+      ? Math.round((report.totals.actual_usd / totalCommitted) * 100)
+      : null;
   const anomalies = entries.filter((e) => e.anomaly).length;
   const groupLabel =
     SHOWBACK_GROUPS.find((g) => g.value === group)?.label ?? group;
   const waiting = loading && !report;
 
+  const controller = useListController({
+    rows: entries,
+    loading,
+    error,
+    onRetry,
+  });
   const columns: Column<ShowbackEntry>[] = [
     {
       id: "dimension",
@@ -84,7 +109,7 @@ export function BudgetsScreen({
     },
     {
       id: "requests",
-      header: "Requests",
+      header: t("requests"),
       align: "right",
       width: "w-28",
       cell: (e) => (
@@ -95,7 +120,7 @@ export function BudgetsScreen({
     },
     {
       id: "committed",
-      header: "Committed",
+      header: t("committed"),
       align: "right",
       width: "w-32",
       cell: (e) => (
@@ -106,7 +131,7 @@ export function BudgetsScreen({
     },
     {
       id: "actual",
-      header: "Provider reported",
+      header: t("providerReported"),
       align: "right",
       width: "w-36",
       cell: (e) =>
@@ -119,8 +144,48 @@ export function BudgetsScreen({
         ),
     },
     {
+      id: "share",
+      header: t("spendShare"),
+      width: "w-36",
+      cell: (e) => {
+        const pct =
+          totalCommitted > 0
+            ? Math.min(
+                100,
+                Math.round((e.committed_usd / totalCommitted) * 100),
+              )
+            : 0;
+        const barColor =
+          e.status === "anomaly"
+            ? "bg-danger-fg"
+            : e.status === "unreconciled"
+              ? "bg-warning-fg"
+              : "bg-primary";
+        return (
+          <div className="flex items-center gap-2">
+            <div
+              role="progressbar"
+              aria-label={t("spendShare")}
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+            >
+              <div
+                className={`h-full rounded-full ${barColor}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <span className="w-9 text-right font-mono text-xs tabular-nums text-muted-foreground">
+              {pct}%
+            </span>
+          </div>
+        );
+      },
+    },
+    {
       id: "status",
-      header: "Status",
+      header: t("status"),
       width: "w-32",
       cell: (e) => (
         <StatusBadge tone={STATUS[e.status]?.tone ?? "muted"}>
@@ -133,19 +198,29 @@ export function BudgetsScreen({
   return (
     <PageFrame
       crumbs={areaCrumbs(capabilities, "usage")}
-      title="Usage"
-      description="Spend admitted against budget policies, reconciled with what each provider reports."
+      title={t("usage")}
+      description={t("spendAdmittedAgainstBudgetPolicies")}
       tabs={usageTabs("budgets")}
-      tabsLabel="Usage tabs"
+      tabsLabel={t("usageTabs")}
       primaryAction={
-        <Button asChild size="sm" variant="outline">
-          <Link href={BUDGET_POLICIES_HREF}>Budget policies</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={BUDGET_POLICIES_HREF}>{t("budgetPolicies")}</Link>
+          </Button>
+          {canMutate && (
+            <Button asChild size="sm">
+              <Link href={NEW_BUDGET_POLICY_HREF}>
+                <PlusIcon aria-hidden />
+                {t("newBudgetPolicy")}
+              </Link>
+            </Button>
+          )}
+        </div>
       }
       filters={
         <div className="flex flex-wrap items-center gap-3">
           <SelectField
-            label="Group by"
+            label={t("groupBy")}
             value={group}
             options={SHOWBACK_GROUPS}
             onChange={(v) => onGroupChange(v as ShowbackGroup)}
@@ -158,63 +233,100 @@ export function BudgetsScreen({
               disabled={loading}
             >
               <RefreshCwIcon aria-hidden />
-              Refresh
+              {t("refresh")}
             </Button>
           )}
         </div>
       }
     >
       {!error && (
-        <KpiRow label="Budget totals">
-          <KpiTile
-            label="Committed"
+        <div
+          role="group"
+          aria-label={t("budgetTotals")}
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <Stat
+            label={t("committed")}
             value={formatUsd(report?.totals.committed_usd, locale)}
-            hint="Admitted by budget policies"
+            hint={t("admittedByBudgetPolicies")}
             loading={waiting}
           />
-          <KpiTile
-            label="Provider reported"
+          <Stat
+            label={t("providerReported")}
             value={
               report?.totals.actual_usd == null
-                ? "Not yet"
+                ? t("notYet")
                 : formatUsd(report.totals.actual_usd, locale)
             }
-            hint="From the providers' usage APIs"
+            hint={t("fromTheProvidersUsageApis")}
             loading={waiting}
           />
-          <KpiTile
-            label="Pending reconciliation"
+          <Stat
+            label={t("pendingReconciliation")}
             value={formatCount(pending, locale)}
-            hint={
-              pending ? "Requests the provider has not reported" : "All current"
-            }
+            hint={pending ? t("requestsTheProviderHasNot") : t("allCurrent")}
             loading={waiting}
           />
-          <KpiTile
-            label="Anomalies"
+          <Stat
+            label={t("anomalies")}
             value={formatCount(anomalies, locale)}
-            hint="Reported spend differs from committed"
+            hint={t("reportedSpendDiffersFromCommitted")}
             loading={waiting}
           />
-        </KpiRow>
+        </div>
+      )}
+      {!error && report && entries.length > 0 && (
+        <div className="rounded-lg border border-border bg-card p-3">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-foreground">
+              {t("reconciliationHealth")}
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {t("reconciledSummary", {
+                percent: reconciledPct,
+                reconciled: formatCount(reconciledRequests, locale),
+                total: formatCount(totalRequests, locale),
+              })}
+              {reportedRatioPct !== null && (
+                <>
+                  {" · "}
+                  {t("providerVariance", { percent: reportedRatioPct })}
+                </>
+              )}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={t("reconciliationHealth")}
+            aria-valuenow={reconciledPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={`h-full rounded-full ${
+                anomalies > 0
+                  ? "bg-danger-fg"
+                  : reconciledPct < 95
+                    ? "bg-warning-fg"
+                    : "bg-primary"
+              }`}
+              style={{ width: `${reconciledPct}%` }}
+            />
+          </div>
+        </div>
       )}
       <DataTable
-        label={`Spend by ${groupLabel.toLowerCase()}`}
-        controller={fixedList({
-          rows: entries,
-          loading,
-          error,
-          onRetry,
-        })}
+        label={t("spendBy", { group: groupLabel.toLowerCase() })}
+        controller={controller}
         columns={columns}
         getRowId={(e) => `${e.dimension_id}:${e.status}`}
         empty={{
           icon: <CoinsIcon />,
-          title: "No budget charges yet",
-          description:
-            "Charges appear once an agent's traffic is admitted under a budget policy.",
+          title: t("noBudgetChargesYet"),
+          description: t("chargesAppearOnceAnAgent"),
           actionHref: BUDGET_POLICIES_HREF,
-          actionLabel: "Open budget policies",
+          actionLabel: t("openBudgetPolicies"),
         }}
       />
       {report && (

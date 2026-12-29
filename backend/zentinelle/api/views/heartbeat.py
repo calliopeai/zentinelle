@@ -60,6 +60,13 @@ class HeartbeatView(APIView):
         health_status = data.get('status', AgentEndpoint.Health.HEALTHY)
         previous_heartbeat = auth_endpoint.last_heartbeat
 
+        # Compute config_changed BEFORE saving updated_at/last_heartbeat; saving
+        # first advances updated_at past previous_heartbeat on every single call.
+        config_changed = self._detect_config_change(
+            auth_endpoint, previous_heartbeat,
+            data.get('config_hash'), data.get('secrets_hash'),
+        )
+
         endpoint_update_fields = ['updated_at', 'last_heartbeat']
         auth_endpoint.last_heartbeat = now
 
@@ -68,11 +75,6 @@ class HeartbeatView(APIView):
             endpoint_update_fields.append('health')
 
         auth_endpoint.save(update_fields=endpoint_update_fields)
-
-        config_changed = self._detect_config_change(
-            auth_endpoint, previous_heartbeat,
-            data.get('config_hash'), data.get('secrets_hash'),
-        )
         next_heartbeat = self._compute_next_heartbeat(auth_endpoint)
 
         self._create_agent_heartbeat_event(

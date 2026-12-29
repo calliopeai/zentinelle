@@ -8,6 +8,8 @@ import {
 } from "../../storybook/fixtures/dashboard";
 import {
   OVERVIEW_NOW,
+  degradedFleetEffectiveness,
+  fleetEffectiveness,
   longDashboardStats,
   openAlerts,
   quietRiskStats,
@@ -49,12 +51,11 @@ const FULL: OverviewInput = {
 function screen(
   props: Partial<OverviewScreenProps> & { input?: OverviewInput },
   role: Role = "operator",
-  path = "/dashboard",
 ): Story {
   const { input = FULL, ...rest } = props;
   return {
     render: () => (
-      <ShellStory path={path} role={role} defaultAssistantHidden>
+      <ShellStory path="/dashboard" role={role} defaultAssistantHidden>
         <OverviewScreen
           data={toOverview(input)}
           canMutate={capabilitiesOf(role).includes("mutate")}
@@ -81,6 +82,9 @@ export const Populated: Story = {
     await expect(
       canvas.getByRole("link", { name: "Turn on a compliance framework" }),
     ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: "Ask the assistant" }),
+    ).toHaveAttribute("href", "/assistant");
   },
 };
 
@@ -143,10 +147,48 @@ export const LongData = screen({
   },
 });
 
-/** `/governance`, the Astrolift deeplink, lands on the same screen. */
-export const GovernanceDeeplink = screen({}, "operator", "/governance");
-
 export const Narrow: Story = {
   ...screen({}),
   globals: { viewport: { value: "narrow", isRotated: false } },
+};
+
+/** 3-pillar command center with healthy fleet effectiveness and pending approvals. */
+export const WithEffectiveness: Story = {
+  ...screen({
+    input: {
+      ...FULL,
+      effectiveness: fleetEffectiveness,
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(within(canvasElement).getByRole("main"));
+    await expect(
+      canvas.getByRole("heading", { name: "Fleet effectiveness" }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("91.4 / 100")).toBeInTheDocument();
+    await expect(canvas.getByText("93%")).toBeInTheDocument();
+    await expect(
+      canvas.getByText("No tool loops detected"),
+    ).toBeInTheDocument();
+  },
+};
+
+/** Degraded fleet with thrashing sessions surfaced in both the scorecard and Needs attention. */
+export const DegradedEffectiveness: Story = {
+  ...screen({
+    input: {
+      ...FULL,
+      effectiveness: degradedFleetEffectiveness,
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(within(canvasElement).getByRole("main"));
+    await expect(canvas.getByText("62.5 / 100")).toBeInTheDocument();
+    await expect(
+      canvas.getByText("2 sessions with repeated tool loops"),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: "2 thrashing sessions detected" }),
+    ).toHaveAttribute("href", "/agents");
+  },
 };

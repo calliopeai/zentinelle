@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ApolloWrapper } from "@/lib/apollo";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { ConfirmProvider } from "@/hooks/use-confirm";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
-import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/Toaster";
+import { AppearanceRoot } from "@/components/AppearanceRoot";
+import { AppearanceScript } from "@calliopelabs/ui";
+import { zentinelle } from "@/ui/product";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,22 +26,16 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} suppressHydrationWarning>
+      <head>
+        <AppearanceScript product={zentinelle} />
+      </head>
       <body className="antialiased">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
+        <AppearanceRoot>
           <Toaster />
           <NextIntlClientProvider locale={locale} messages={messages}>
-            <ApolloWrapper>
-              <TooltipProvider>
-                <ConfirmProvider>{children}</ConfirmProvider>
-              </TooltipProvider>
-            </ApolloWrapper>
+            <ApolloWrapper>{children}</ApolloWrapper>
           </NextIntlClientProvider>
-        </ThemeProvider>
+        </AppearanceRoot>
       </body>
     </html>
   );

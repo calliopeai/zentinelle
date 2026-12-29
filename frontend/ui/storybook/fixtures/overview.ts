@@ -13,6 +13,7 @@ import { GET_RISK_STATS } from "@/graphql/risks/queries";
 import type { RiskStatsData } from "@/graphql/risks/types";
 import { DASHBOARD_STATS } from "@/graphql/dashboard/queries";
 
+import type { FleetEffectivenessSummary } from "../../screens/overview/overview-model";
 import { mockError, mockLoading, mockQuery } from "../graphql";
 import { dashboardStats, emptyDashboardStats } from "./dashboard";
 
@@ -111,6 +112,46 @@ export const openAlerts: ComplianceAlertsData = {
 };
 
 export const noAlerts: ComplianceAlertsData = { complianceAlerts: [] };
+
+/** GET /api/zentinelle/v1/effectiveness?window_hours=24 */
+export const fleetEffectiveness: FleetEffectivenessSummary = {
+  effectiveness_score: 91.4,
+  status: "effective",
+  tasks: {
+    total: 42,
+    completed: 39,
+    completion_rate: 0.9286,
+  },
+  tools: {
+    thrashing_sessions: 0,
+  },
+};
+
+export const degradedFleetEffectiveness: FleetEffectivenessSummary = {
+  effectiveness_score: 62.5,
+  status: "degraded",
+  tasks: {
+    total: 28,
+    completed: 19,
+    completion_rate: 0.6786,
+  },
+  tools: {
+    thrashing_sessions: 2,
+  },
+};
+
+export const emptyFleetEffectiveness: FleetEffectivenessSummary = {
+  effectiveness_score: null,
+  status: "insufficient_data",
+  tasks: {
+    total: 0,
+    completed: 0,
+    completion_rate: null,
+  },
+  tools: {
+    thrashing_sessions: 0,
+  },
+};
 
 /** A busy organization: long names, big numbers, every recent row filled. */
 export const longDashboardStats: DashboardStatsData = {

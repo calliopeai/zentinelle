@@ -92,6 +92,18 @@ func usageMaps(body []byte) []map[string]interface{} {
 			objects = parsed
 		}
 	default:
+		if payloads := extractEventStreamPayloads(body); len(payloads) > 0 {
+			for _, payload := range payloads {
+				if !bytes.Contains(payload, []byte("sage")) {
+					continue
+				}
+				var chunk map[string]interface{}
+				if json.Unmarshal(payload, &chunk) == nil {
+					objects = append(objects, chunk)
+				}
+			}
+			break
+		}
 		for _, line := range strings.Split(string(body), "\n") {
 			line = strings.TrimSpace(line)
 			if !strings.HasPrefix(line, "data:") {
@@ -149,7 +161,7 @@ func usageMapIn(parsed map[string]interface{}) (map[string]interface{}, bool) {
 	if usage, ok := parsed["usageMetadata"].(map[string]interface{}); ok {
 		return usage, true
 	}
-	for _, wrapper := range []string{"response", "message"} {
+	for _, wrapper := range []string{"response", "message", "metadata"} {
 		if inner, ok := parsed[wrapper].(map[string]interface{}); ok {
 			if usage, ok := inner["usage"].(map[string]interface{}); ok {
 				return usage, true
@@ -171,7 +183,7 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 		usage.CacheReadTokens = jsonInt(usageMap, "cache_read_input_tokens")
 		usage.PromptTokens = jsonInt(usageMap, "input_tokens") + usage.CacheWriteTokens + usage.CacheReadTokens
 		usage.CompletionTokens = jsonInt(usageMap, "output_tokens")
-	case "openai":
+	case "openai", "openrouter", "azure_openai", "vllm", "ollama", "openai_compatible":
 		usage.PromptTokens = jsonInt(usageMap, "prompt_tokens")
 		usage.CompletionTokens = jsonInt(usageMap, "completion_tokens")
 		// The Responses API names the same two counts `input_tokens` and
@@ -189,6 +201,13 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 				usage.CacheReadTokens = jsonInt(d, "cached_tokens")
 			}
 		}
+	case "bedrock", "aws_bedrock":
+		// Bedrock Converse reports uncached inputTokens beside cacheReadInputTokens
+		// and cacheWriteInputTokens; outputTokens includes reasoning tokens.
+		usage.CacheWriteTokens = jsonInt(usageMap, "cacheWriteInputTokens")
+		usage.CacheReadTokens = jsonInt(usageMap, "cacheReadInputTokens")
+		usage.PromptTokens = jsonInt(usageMap, "inputTokens") + usage.CacheWriteTokens + usage.CacheReadTokens
+		usage.CompletionTokens = jsonInt(usageMap, "outputTokens")
 	case "google":
 		// Gemini bills thinking as output and tool-use prompts as input, and
 		// counts neither in candidatesTokenCount or promptTokenCount.
@@ -284,6 +303,9 @@ func drainUsageReports(ctx context.Context) bool {
 // when this gateway has one, is what makes Zentinelle record the report as
 // the gateway's (#412): the agent's key alone can post usage too.
 func ReportUsage(cfg *Config, agentKey string, credential string, provider string, model string, usage UsageData, latencyMs int64, requestID string, upstreamStatus int, outcome string) {
+	// prompt_tokens stays inclusive (matching provider_usage_contract_test.go),
+	// and prompt_tokens_includes_cache: true tells backend normalize_tokens()
+	// to subtract cache tokens so cached prompts are never double-counted.
 	event := UsageEvent{
 		AgentID: "", // Zentinelle resolves from the key
 		Events: []EventRow{
@@ -296,6 +318,7 @@ func ReportUsage(cfg *Config, agentKey string, credential string, provider strin
 					"provider":                    provider,
 					"model":                       model,
 					"prompt_tokens":               usage.PromptTokens,
+					"prompt_tokens_includes_cache": true,
 					"completion_tokens":           usage.CompletionTokens,
 					"total_tokens":                usage.PromptTokens + usage.CompletionTokens,
 					"cache_read_input_tokens":     usage.CacheReadTokens,

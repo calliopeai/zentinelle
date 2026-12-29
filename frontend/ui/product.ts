@@ -6,11 +6,13 @@
  * `requires` is open to every signed-in role.
  */
 import {
+  activeFor,
   defineProduct,
   visibleNav,
   zentinelleBrand,
   type NavArea,
   type NavModel,
+  type TabNavItem,
 } from "@calliopelabs/ui";
 import {
   ActivityIcon,
@@ -21,6 +23,7 @@ import {
   ClipboardListIcon,
   FileCheckIcon,
   FileTextIcon,
+  GitBranchIcon,
   HistoryIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
@@ -60,7 +63,7 @@ export const ZENTINELLE_NAV: NavModel = [
             label: "Overview",
             href: "/dashboard",
             icon: LayoutDashboardIcon,
-            also: ["/governance"],
+            also: ["/assistant"],
           },
         ],
       },
@@ -126,7 +129,12 @@ export const ZENTINELLE_NAV: NavModel = [
     groups: [
       {
         functions: [
-          { key: "alerts", label: "Alerts", href: "/alerts", icon: BellIcon },
+          {
+            key: "alerts",
+            label: "Alerts",
+            href: "/alerts",
+            icon: BellIcon,
+          },
           {
             key: "incidents",
             label: "Incidents",
@@ -138,6 +146,12 @@ export const ZENTINELLE_NAV: NavModel = [
             label: "Events",
             href: "/events",
             icon: ActivityIcon,
+          },
+          {
+            key: "traces",
+            label: "Traces",
+            href: "/traces",
+            icon: GitBranchIcon,
           },
           {
             key: "audit-log",
@@ -272,4 +286,68 @@ export const zentinelle = defineProduct({
 /** The navigation a signed-in person may open, from their capabilities. */
 export function navFor(capabilities: readonly string[]): NavArea[] {
   return visibleNav(ZENTINELLE_NAV, (c) => capabilities.includes(c));
+}
+
+/**
+ * Rows of the approved model whose screens are not built yet. The console
+ * leaves them out of the sidebar until their route exists.
+ */
+export const UNBUILT_ROUTES: readonly string[] = [];
+
+interface InterimPage {
+  key: string;
+  label: string;
+  href: string;
+  requires?: string;
+}
+
+/**
+ * Pages that still stand on their own but that §4.1 folds into a tab, view or
+ * action of a function. Until each area's screens land, the console shows
+ * them as a tab row under that function, so nothing becomes unreachable.
+ * An area deletes its entries as its screens bring their own tabs.
+ */
+export const INTERIM_PAGES: Readonly<Record<string, readonly InterimPage[]>> =
+  {};
+
+const under = (pathname: string, href: string) =>
+  pathname === href || pathname.startsWith(`${href}/`);
+
+/**
+ * The interim tab row for `pathname`: its function, then that function's
+ * interim pages the person may open, with the longest matching href current.
+ * Empty when the function has none. `translate` localizes the labels
+ * (`useNavCopy` in ui/shell); English when absent.
+ */
+export function interimTabs(
+  pathname: string,
+  capabilities: readonly string[],
+  translate?: (
+    kind: "function" | "tab",
+    key: string,
+    fallback: string,
+  ) => string,
+): TabNavItem[] {
+  const nav = navFor(capabilities);
+  const active = activeFor(nav, pathname);
+  if (!active) return [];
+  const pages = (INTERIM_PAGES[active.fn] ?? []).filter(
+    (p) => !p.requires || capabilities.includes(p.requires),
+  );
+  if (pages.length === 0) return [];
+  const fn = nav
+    .find((a) => a.key === active.area)
+    ?.groups.flatMap((g) => g.functions)
+    .find((f) => f.key === active.fn);
+  if (!fn) return [];
+  const rows = [{ key: fn.key, label: fn.label, href: fn.href }, ...pages];
+  const current = rows
+    .filter((r) => under(pathname, r.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return rows.map((r, i) => ({
+    key: r.key,
+    label: translate?.(i === 0 ? "function" : "tab", r.key, r.label) ?? r.label,
+    href: r.href,
+    active: r === current,
+  }));
 }

@@ -5,6 +5,7 @@ import {
   control,
   detailMocks,
   effectivePolicies,
+  effectiveness,
   searchMocks,
   toolPermissions,
 } from "../../storybook/fixtures/agents";
@@ -21,6 +22,7 @@ const client: AgentRestClient = {
     policies: effectivePolicies,
     tools: toolPermissions,
   }),
+  effectiveness: async () => effectiveness,
 };
 
 const failing: AgentRestClient = {
@@ -30,6 +32,9 @@ const failing: AgentRestClient = {
   act: async () => {},
   effective: async () => {
     throw new Error("Policies could not be loaded.");
+  },
+  effectiveness: async () => {
+    throw new Error("Effectiveness could not be loaded.");
   },
 };
 
@@ -79,6 +84,7 @@ function tab(name: AgentTab, check?: RegExp): Story {
 export const Activity = tab("activity", /policy violation/);
 export const Interactions = tab("interactions", /gpt-5/);
 export const Usage = tab("usage", /18,240/);
+export const Effectiveness = tab("effectiveness", /91\.4/);
 export const Compliance = tab("compliance", /Jailbreak phrases/);
 export const Controls = tab("controls", /openai\/gpt-5-mini/);
 export const Policies = tab("policies", /Organization guardrails/);

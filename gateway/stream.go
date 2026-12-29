@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -41,9 +43,11 @@ func containsStreamTrue(body []byte) bool {
 	return strings.HasPrefix(rest, "true")
 }
 
-// isStreamingResponse returns true if the response content-type indicates SSE.
+// isStreamingResponse returns true if the response content-type indicates SSE
+// or AWS Bedrock binary eventstream.
 func isStreamingResponse(contentType string) bool {
-	return strings.Contains(contentType, "text/event-stream")
+	return strings.Contains(contentType, "text/event-stream") ||
+		strings.Contains(contentType, "application/vnd.amazon.eventstream")
 }
 
 // streamResponse forwards an upstream response to the client using chunked transfer
@@ -118,13 +122,6 @@ func (e *clientWriteError) Error() string {
 // copyResponse copies a non-streaming upstream response to the client.
 // Returns the response body for usage extraction.
 func copyResponse(w http.ResponseWriter, upstreamResp *http.Response, maxBytes int64) ([]byte, error) {
-	// Copy upstream response headers
-	for key, vals := range upstreamResp.Header {
-		for _, val := range vals {
-			w.Header().Add(key, val)
-		}
-	}
-
 	body, err := io.ReadAll(io.LimitReader(upstreamResp.Body, maxBytes+1))
 	if err != nil {
 		return nil, err
@@ -133,6 +130,14 @@ func copyResponse(w http.ResponseWriter, upstreamResp *http.Response, maxBytes i
 	if int64(len(body)) > maxBytes {
 		// The partial body goes back for metering only.
 		return body, &responseTooLargeError{limit: maxBytes}
+	}
+
+	// Copy upstream response headers only after reading succeeds so errors
+	// never emit a corrupt 200 OK with an empty body.
+	for key, vals := range upstreamResp.Header {
+		for _, val := range vals {
+			w.Header().Add(key, val)
+		}
 	}
 
 	w.WriteHeader(upstreamResp.StatusCode)
@@ -210,10 +215,93 @@ func deliverBuffered(w http.ResponseWriter, upstreamResp *http.Response, body []
 	return err
 }
 
+// extractEventStreamPayloads decodes AWS binary EventStream frames
+// (application/vnd.amazon.eventstream) and returns each frame's JSON payload.
+// Frame layout: [total_len:4][headers_len:4][prelude_crc:4][headers:headers_len][payload:total_len-headers_len-16][msg_crc:4]
+func extractEventStreamPayloads(body []byte) [][]byte {
+	var payloads [][]byte
+	offset := 0
+	for offset+16 <= len(body) {
+		totalLen := int(binary.BigEndian.Uint32(body[offset : offset+4]))
+		headersLen := int(binary.BigEndian.Uint32(body[offset+4 : offset+8]))
+		if totalLen < 16 || headersLen < 0 || offset+totalLen > len(body) || headersLen+16 > totalLen {
+			break
+		}
+		payloadStart := offset + 12 + headersLen
+		payloadEnd := offset + totalLen - 4
+		if payloadStart < payloadEnd {
+			payload := bytes.TrimSpace(body[payloadStart:payloadEnd])
+			if len(payload) > 0 && payload[0] == '{' {
+				payloads = append(payloads, payload)
+			}
+		}
+		offset += totalLen
+	}
+	return payloads
+}
+
+// extractDeltaText pulls human-readable text fragments from a decoded SSE or
+// Bedrock EventStream JSON payload so secrets split across chunks are scanned
+// as a contiguous string.
+func extractDeltaText(v interface{}, out *strings.Builder) bool {
+	wrote := false
+	switch node := v.(type) {
+	case map[string]interface{}:
+		for _, key := range []string{"text", "content", "partial_json", "output_text", "arguments"} {
+			if s, ok := node[key].(string); ok && s != "" {
+				out.WriteString(s)
+				wrote = true
+			}
+		}
+		for _, nested := range []string{"delta", "choices", "candidates", "parts", "contentBlockDelta", "message"} {
+			if child, ok := node[nested]; ok {
+				if extractDeltaText(child, out) {
+					wrote = true
+				}
+			}
+		}
+	case []interface{}:
+		for _, item := range node {
+			if extractDeltaText(item, out) {
+				wrote = true
+			}
+		}
+	}
+	return wrote
+}
+
+// extractStreamText pulls assistant prose out of a buffered SSE or AWS Bedrock
+// binary EventStream response so output filters inspect contiguous text.
+func extractStreamText(contentType string, body []byte) string {
+	if strings.Contains(contentType, "application/vnd.amazon.eventstream") {
+		var out strings.Builder
+		for _, payload := range extractEventStreamPayloads(body) {
+			var parsed map[string]interface{}
+			if json.Unmarshal(payload, &parsed) == nil {
+				extractDeltaText(parsed, &out)
+			}
+		}
+		return out.String()
+	}
+	return sseText(body)
+}
+
 // sseText pulls the assistant's text out of a buffered SSE stream so a filter
-// has prose to judge rather than a wire format. Anything that is not a data
-// line, and the terminal [DONE], is not content.
+// has contiguous prose to judge rather than raw wire-format JSON lines.
 func sseText(body []byte) string {
+	if payloads := extractEventStreamPayloads(body); len(payloads) > 0 {
+		var out strings.Builder
+		for _, payload := range payloads {
+			var parsed map[string]interface{}
+			if json.Unmarshal(payload, &parsed) == nil {
+				extractDeltaText(parsed, &out)
+			}
+		}
+		if out.Len() > 0 {
+			return out.String()
+		}
+	}
+
 	var out strings.Builder
 	for _, line := range strings.Split(string(body), "\n") {
 		line = strings.TrimSpace(line)
@@ -224,8 +312,16 @@ func sseText(body []byte) string {
 		if payload == "" || payload == "[DONE]" {
 			continue
 		}
-		out.WriteString(payload)
-		out.WriteString("\n")
+		var parsed map[string]interface{}
+		if json.Unmarshal([]byte(payload), &parsed) == nil {
+			if !extractDeltaText(parsed, &out) {
+				// Preserve unrecognized JSON payloads for fallback scanning.
+				out.WriteString(payload)
+				out.WriteString("\n")
+			}
+		} else {
+			out.WriteString(payload)
+		}
 	}
 	return out.String()
 }

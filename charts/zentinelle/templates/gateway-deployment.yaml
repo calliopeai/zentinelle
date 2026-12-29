@@ -1,0 +1,97 @@
+{{- if .Values.gateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "zentinelle.fullname" . }}-gateway
+  labels:
+    {{- include "zentinelle.labels" . | nindent 4 }}
+    {{- include "zentinelle.selectorLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+spec:
+  {{- if not (and .Values.hpa.enabled .Values.hpa.gateway.enabled) }}
+  replicas: {{ .Values.gateway.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "zentinelle.selectorLabels" (dict "root" . "component" "gateway") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "zentinelle.labels" . | nindent 8 }}
+        {{- include "zentinelle.selectorLabels" (dict "root" . "component" "gateway") | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.gateway.service.port | quote }}
+        prometheus.io/path: "/metrics"
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.gateway.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.gateway.podSecurityContext | nindent 8 }}
+      containers:
+        - name: gateway
+          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.gateway.service.port }}
+              protocol: TCP
+          env:
+            - name: ZENTINELLE_URL
+              value: "http://{{ include "zentinelle.fullname" . }}-backend:{{ .Values.backend.service.port }}"
+            - name: GATEWAY_PORT
+              value: {{ .Values.gateway.service.port | quote }}
+            - name: FAIL_OPEN
+              value: {{ ternary "true" "false" .Values.gateway.failOpen | quote }}
+            - name: LOG_INTERACTIONS
+              value: {{ ternary "true" "false" .Values.gateway.logInteractions | quote }}
+            {{- if .Values.gateway.clusterId }}
+            - name: ZENTINELLE_CLUSTER_ID
+              value: {{ .Values.gateway.clusterId | quote }}
+            {{- end }}
+            {{- if .Values.gateway.tenantId }}
+            - name: ZENTINELLE_TENANT_ID
+              value: {{ .Values.gateway.tenantId | quote }}
+            {{- end }}
+            - name: ZENTINELLE_GATEWAY_CREDENTIAL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "zentinelle.secretName" . }}
+                  key: ZENTINELLE_GATEWAY_CREDENTIAL
+                  optional: true
+            {{- with .Values.gateway.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.gateway.livenessProbe.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.gateway.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.gateway.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.gateway.livenessProbe.timeoutSeconds }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.gateway.readinessProbe.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.gateway.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.gateway.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.gateway.readinessProbe.timeoutSeconds }}
+          securityContext:
+            {{- toYaml .Values.gateway.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+      {{- with .Values.gateway.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

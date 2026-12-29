@@ -8,6 +8,8 @@ CONTENT_KEYS = {'input', 'output', 'input_text', 'output_text', 'input_content',
                 'request_body', 'response_body', 'messages', 'prompt', 'system_prompt', 'tool_args',
                 'tool_input', 'tool_calls', 'tool_outputs', 'rag_context', 'extracted_text', 'content'}
 UUID_REFERENCE_KEYS = {'approval_request_id', 'trace_id', 'evidence_id', 'event_id', 'action_id'}
+OTLP_HEX_ID_KEYS = {'trace_id', 'span_id', 'parent_span_id'}
+OTLP_HEX_ID_RE = re.compile(r'^[0-9a-fA-F]{16,32}$')
 SECRET_KEYS = {'api_key', 'apikey', 'authorization', 'password', 'secret', 'token', 'approval_token'}
 # A UUID is an identifier, never PII, but the passport and drivers_license
 # patterns match its first segment under IGNORECASE (#404). Only a standalone
@@ -20,11 +22,24 @@ UUID_TOKEN = re.compile(r'(?<![\w.%+@-])([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 
 def capture_mode(tenant_id=None):
     if tenant_id:
+        cache_key = f'zentinelle:capture_mode:{tenant_id}'
+        try:
+            from django.core.cache import cache
+            cached = cache.get(cache_key)
+            if cached in ('metadata', 'redacted', 'full'):
+                return cached
+        except Exception:
+            pass
         try:
             from zentinelle.models import TenantConfig
             stored = TenantConfig.objects.filter(tenant_id=str(tenant_id)).values_list('settings', flat=True).first() or {}
             configured = stored.get('content_capture_mode')
             if configured in ('metadata', 'redacted', 'full'):
+                try:
+                    from django.core.cache import cache
+                    cache.set(cache_key, configured, timeout=30)
+                except Exception:
+                    pass
                 return configured
         except Exception:
             pass
@@ -65,6 +80,9 @@ def capture_payload(value, tenant_id=None, _mode=None):
             if key.lower() in SECRET_KEYS or key.startswith('_'):
                 continue
             if key.lower() in CONTENT_KEYS and mode == 'metadata':
+                continue
+            if key in OTLP_HEX_ID_KEYS and isinstance(item, str) and OTLP_HEX_ID_RE.fullmatch(item):
+                result[key] = item
                 continue
             if key in UUID_REFERENCE_KEYS and isinstance(item, str):
                 try:

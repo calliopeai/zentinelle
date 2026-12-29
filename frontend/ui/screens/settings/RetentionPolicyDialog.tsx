@@ -8,18 +8,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
   Input,
+  Select,
+  Switch,
 } from "@calliopelabs/ui";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
-import { FormField, Select } from "./components/FormField";
-import { SwitchField } from "../../shared/SwitchField";
 import {
-  COMPLIANCE_REQUIREMENTS,
-  EXPIRATION_ACTIONS,
-  RETENTION_ENTITY_TYPES,
   type RetentionPolicy,
   type RetentionPolicyInput,
+  useSettingsLabels,
 } from "./model";
 
 export interface RetentionPolicyDialogProps {
@@ -51,6 +51,12 @@ function RetentionPolicyBody({
   policy,
   onSave,
 }: RetentionPolicyDialogProps) {
+  const t = useTranslations("settings.retentionPolicyDialog");
+  const {
+    COMPLIANCE_REQUIREMENTS,
+    EXPIRATION_ACTIONS,
+    RETENTION_ENTITY_TYPES,
+  } = useSettingsLabels();
   const [values, setValues] = React.useState(() => initial(policy));
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -58,13 +64,13 @@ function RetentionPolicyBody({
     key: K,
     value: RetentionPolicyInput[K],
   ) => setValues({ ...values, [key]: value });
-  const nameError = values.name.trim() ? null : "Name the policy.";
+  const nameError = values.name.trim() ? null : t("nameThePolicy");
   const daysError =
     values.retentionDays < 1
-      ? "Keep data for at least a day."
+      ? t("keepDataForAtLeast")
       : values.minimumRetentionDays !== null &&
           values.minimumRetentionDays > values.retentionDays
-        ? "The minimum cannot exceed the retention period."
+        ? t("theMinimumCannotExceedThe")
         : null;
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -83,7 +89,7 @@ function RetentionPolicyBody({
               setError(
                 failure instanceof Error
                   ? failure.message
-                  : "The policy was not saved.",
+                  : t("thePolicyWasNotSaved"),
               );
             } finally {
               setPending(false);
@@ -92,111 +98,82 @@ function RetentionPolicyBody({
         >
           <DialogHeader>
             <DialogTitle>
-              {policy ? `Edit ${policy.name}` : "New retention policy"}
+              {policy ? `Edit ${policy.name}` : t("newRetentionPolicy")}
             </DialogTitle>
-            <DialogDescription>
-              An active legal hold keeps data past its expiry, whatever this
-              policy says.
-            </DialogDescription>
+            <DialogDescription>{t("anActiveLegalHoldKeeps")}</DialogDescription>
           </DialogHeader>
-          <FormField label="Name" error={values.name ? null : nameError}>
-            {(control) => (
-              <Input
-                {...control}
-                value={values.name}
-                onChange={(e) => set("name", e.target.value)}
-              />
-            )}
-          </FormField>
-          <FormField label="Description">
-            {(control) => (
-              <Input
-                {...control}
-                value={values.description}
-                onChange={(e) => set("description", e.target.value)}
-              />
-            )}
-          </FormField>
+          <Field label={t("name")} error={values.name ? null : nameError}>
+            <Input
+              value={values.name}
+              onChange={(e) => set("name", e.target.value)}
+            />
+          </Field>
+          <Field label={t("description")}>
+            <Input
+              value={values.description}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Data">
-              {(control) => (
-                <Select
-                  {...control}
-                  options={RETENTION_ENTITY_TYPES}
-                  value={values.entityType}
-                  onChange={(e) => set("entityType", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="After it expires">
-              {(control) => (
-                <Select
-                  {...control}
-                  options={EXPIRATION_ACTIONS}
-                  value={values.expirationAction}
-                  onChange={(e) => set("expirationAction", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="Keep for (days)" error={daysError}>
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  min={1}
-                  value={values.retentionDays}
-                  onChange={(e) => set("retentionDays", Number(e.target.value))}
-                />
-              )}
-            </FormField>
-            <FormField
-              label="Minimum (days)"
-              hint="A floor no one can shorten, for regulated data."
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  min={0}
-                  value={values.minimumRetentionDays ?? ""}
-                  onChange={(e) =>
-                    set(
-                      "minimumRetentionDays",
-                      e.target.value === "" ? null : Number(e.target.value),
-                    )
-                  }
-                />
-              )}
-            </FormField>
-            <FormField label="Requirement">
-              {(control) => (
-                <Select
-                  {...control}
-                  options={COMPLIANCE_REQUIREMENTS}
-                  value={values.complianceRequirement}
-                  onChange={(e) => set("complianceRequirement", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField
-              label="Priority"
-              hint="The higher number wins when two policies cover the same data."
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  value={values.priority}
-                  onChange={(e) => set("priority", Number(e.target.value))}
-                />
-              )}
-            </FormField>
+            <Field label={t("data")}>
+              <Select
+                options={RETENTION_ENTITY_TYPES}
+                value={values.entityType}
+                onValueChange={(v) => set("entityType", v)}
+                className="w-full"
+              />
+            </Field>
+            <Field label={t("afterItExpires")}>
+              <Select
+                options={EXPIRATION_ACTIONS}
+                value={values.expirationAction}
+                onValueChange={(v) => set("expirationAction", v)}
+                className="w-full"
+              />
+            </Field>
+            <Field label={t("keepForDays")} error={daysError}>
+              <Input
+                type="number"
+                min={1}
+                value={values.retentionDays}
+                onChange={(e) => set("retentionDays", Number(e.target.value))}
+              />
+            </Field>
+            <Field label={t("minimumDays")} hint={t("aFloorNoOneCan")}>
+              <Input
+                type="number"
+                min={0}
+                value={values.minimumRetentionDays ?? ""}
+                onChange={(e) =>
+                  set(
+                    "minimumRetentionDays",
+                    e.target.value === "" ? null : Number(e.target.value),
+                  )
+                }
+              />
+            </Field>
+            <Field label={t("requirement")}>
+              <Select
+                options={COMPLIANCE_REQUIREMENTS}
+                value={values.complianceRequirement}
+                onValueChange={(v) => set("complianceRequirement", v)}
+                className="w-full"
+              />
+            </Field>
+            <Field label={t("priority")} hint={t("theHigherNumberWinsWhen")}>
+              <Input
+                type="number"
+                value={values.priority}
+                onChange={(e) => set("priority", Number(e.target.value))}
+              />
+            </Field>
           </div>
-          <SwitchField
-            label="Enabled"
-            checked={values.enabled}
-            onCheckedChange={(enabled) => set("enabled", enabled)}
-          />
+          <Field label={t("enabled")} orientation="horizontal" className="py-2">
+            <Switch
+              checked={values.enabled}
+              onCheckedChange={(enabled) => set("enabled", enabled)}
+            />
+          </Field>
           {error && (
             <p role="alert" className="text-xs text-danger">
               {error}
@@ -209,13 +186,17 @@ function RetentionPolicyBody({
               disabled={pending}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t("cancel")}
             </Button>
             <Button
               type="submit"
               disabled={pending || Boolean(nameError || daysError)}
             >
-              {pending ? "Saving" : policy ? "Save policy" : "Create policy"}
+              {pending
+                ? t("saving")
+                : policy
+                  ? t("savePolicy")
+                  : t("createPolicy")}
             </Button>
           </DialogFooter>
         </form>

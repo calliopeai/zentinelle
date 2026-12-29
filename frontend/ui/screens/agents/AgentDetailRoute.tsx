@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { useEndpoints } from "@/graphql/agents/hooks";
@@ -9,7 +10,7 @@ import { useInteractionLogs } from "@/graphql/interactions/hooks";
 import { useUsageMetrics } from "@/graphql/usage/hooks";
 import { authenticatedFetch } from "@/lib/auth/fetch";
 
-import { useArrayTable } from "../../shared/array-table";
+import { useListController } from "../../shared/list-controller";
 import { AgentActivityTab } from "./AgentActivityTab";
 import { AgentComplianceTab } from "./AgentComplianceTab";
 import {
@@ -18,6 +19,12 @@ import {
   type ControlAction,
 } from "./AgentControlsTab";
 import { AgentDetailScreen, type AgentTab } from "./AgentDetailScreen";
+import {
+  AgentEffectivenessScreen,
+  type AgentEffectivenessData,
+  type EffectivenessPeriod,
+  type EffectivenessWindowHours,
+} from "./AgentEffectivenessScreen";
 import { AgentInteractionsTab } from "./AgentInteractionsTab";
 import {
   AgentPoliciesTab,
@@ -30,7 +37,11 @@ import { toAgentSummary } from "./format";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "/api/zentinelle/v1";
 
-/** The two REST reads the agent page makes, injectable so stories and tests answer them. */
+/**
+ * The two REST reads the agent page makes, injectable so stories and tests
+ * answer them. A failure carries the server's message, or none; the panel
+ * puts its own in words.
+ */
 export interface AgentRestClient {
   /** GET /agents/{agent_id}/control. `denied` for 401 and 403. */
   control: (
@@ -42,15 +53,25 @@ export interface AgentRestClient {
   effective: (
     endpointId: string,
   ) => Promise<{ policies: EffectivePolicyRow[]; tools: ToolPermissions }>;
+  /** GET /agent/{agent_id}/effectiveness?window_hours={hours}. */
+  effectiveness: (
+    agentId: string,
+    windowHours: EffectivenessWindowHours,
+  ) => Promise<AgentEffectivenessData>;
 }
 
-async function messageOf(response: Response, fallback: string) {
+async function messageOf(response: Response) {
   try {
     const body = (await response.json()) as { error?: string; detail?: string };
-    return body.error || body.detail || fallback;
+    return body.error || body.detail || "";
   } catch {
-    return fallback;
+    return "";
   }
+}
+
+/** The error, with `fallback` when it says nothing itself. */
+function described(error: Error | null, fallback: string) {
+  return error && !error.message ? new Error(fallback) : error;
 }
 
 export const restClient: AgentRestClient = {
@@ -60,10 +81,7 @@ export const restClient: AgentRestClient = {
     );
     if (response.status === 401 || response.status === 403)
       return { denied: true };
-    if (!response.ok)
-      throw new Error(
-        await messageOf(response, "Controls could not be loaded."),
-      );
+    if (!response.ok) throw new Error(await messageOf(response));
     return { denied: false, data: (await response.json()) as AgentControlData };
   },
   async act(agentId, action) {
@@ -75,29 +93,29 @@ export const restClient: AgentRestClient = {
         body: JSON.stringify({ action }),
       },
     );
-    if (!response.ok)
-      throw new Error(
-        await messageOf(response, "The control action was not applied."),
-      );
+    if (!response.ok) throw new Error(await messageOf(response));
   },
   async effective(endpointId) {
     const response = await authenticatedFetch(
       `${API_URL}/effective-policy?endpoint=${encodeURIComponent(endpointId)}`,
       { headers: { Accept: "application/json" } },
     );
-    if (!response.ok)
-      throw new Error(
-        await messageOf(response, "Policies could not be loaded."),
-      );
+    if (!response.ok) throw new Error(await messageOf(response));
     const body = (await response.json()) as {
       policies: EffectivePolicyRow[];
       resolved: { tool_permissions: ToolPermissions };
     };
     return { policies: body.policies, tools: body.resolved.tool_permissions };
   },
+  async effectiveness(agentId, windowHours) {
+    const response = await authenticatedFetch(
+      `${API_URL}/agent/${encodeURIComponent(agentId)}/effectiveness?window_hours=${windowHours}`,
+      { headers: { Accept: "application/json" } },
+    );
+    if (!response.ok) throw new Error(await messageOf(response));
+    return (await response.json()) as AgentEffectivenessData;
+  },
 };
-
-const NO_FILTER = { isFiltered: false, clearFilters: () => {} };
 
 function useRest<T>(load: () => Promise<T>, key: string) {
   const [result, setResult] = React.useState<{
@@ -140,12 +158,11 @@ function ActivityPanel({ endpointId }: { endpointId: string }) {
     { endpointId },
     { pollInterval: 10000 },
   );
-  const table = useArrayTable({
+  const table = useListController({
     rows: events,
     loading,
     error,
-    retry: () => void refetch(),
-    ...NO_FILTER,
+    onRetry: () => void refetch(),
   });
   return <AgentActivityTab table={table} />;
 }
@@ -154,12 +171,11 @@ function InteractionsPanel({ endpointId }: { endpointId: string }) {
   const { interactions, loading, error, refetch } = useInteractionLogs({
     endpointId,
   });
-  const table = useArrayTable({
+  const table = useListController({
     rows: interactions,
     loading,
     error,
-    retry: () => void refetch(),
-    ...NO_FILTER,
+    onRetry: () => void refetch(),
   });
   return <AgentInteractionsTab table={table} />;
 }
@@ -171,6 +187,7 @@ function UsagePanel({
   endpointId: string;
   agentId: string;
 }) {
+  const tUsage = useTranslations("agents.usage");
   const { data, loading, error, refetch } = useUsageMetrics({ endpointId });
   return (
     <AgentUsageTab
@@ -178,7 +195,7 @@ function UsagePanel({
       loading={loading}
       error={error}
       onRetry={() => void refetch()}
-      window="Last 30 days"
+      window={tUsage("window")}
       usageHref={`/usage?agent=${encodeURIComponent(agentId)}`}
     />
   );
@@ -194,12 +211,11 @@ function CompliancePanel({
   const { violations, loading, error, refetch } = useContentViolations({
     endpointId,
   });
-  const table = useArrayTable({
+  const table = useListController({
     rows: violations,
     loading,
     error,
-    retry: () => void refetch(),
-    ...NO_FILTER,
+    onRetry: () => void refetch(),
   });
   return (
     <AgentComplianceTab
@@ -218,6 +234,7 @@ function ControlsPanel({
   agentName: string;
   client: AgentRestClient;
 }) {
+  const t = useTranslations("agents.detail.errors");
   const control = useRest(() => client.control(agentId), agentId);
   const value = control.value;
   return (
@@ -233,10 +250,17 @@ function ControlsPanel({
               : "ready"
       }
       data={value && !value.denied ? value.data : null}
-      error={control.error}
+      error={described(control.error, t("controls"))}
       onRetry={control.retry}
       onAction={async (action) => {
-        await client.act(agentId, action);
+        try {
+          await client.act(agentId, action);
+        } catch (failure) {
+          throw described(
+            failure instanceof Error ? failure : new Error(),
+            t("action"),
+          );
+        }
         control.retry();
       }}
     />
@@ -252,19 +276,45 @@ function PoliciesPanel({
   agentId: string;
   client: AgentRestClient;
 }) {
+  const t = useTranslations("agents.detail.errors");
   const effective = useRest(() => client.effective(endpointId), endpointId);
-  const table = useArrayTable({
+  const table = useListController({
     rows: effective.value?.policies ?? [],
     loading: effective.loading,
-    error: effective.error,
-    retry: effective.retry,
-    ...NO_FILTER,
+    error: described(effective.error, t("policies")),
+    onRetry: effective.retry,
   });
   return (
     <AgentPoliciesTab
       table={table}
       tools={effective.value?.tools ?? null}
       effectiveHref={`/policies/effective?agent=${encodeURIComponent(agentId)}`}
+    />
+  );
+}
+
+function EffectivenessPanel({
+  agentId,
+  client,
+}: {
+  agentId: string;
+  client: AgentRestClient;
+}) {
+  const t = useTranslations("agents.detail.errors");
+  const [period, setPeriod] = React.useState<EffectivenessPeriod>("24");
+  const windowHours = Number(period) as EffectivenessWindowHours;
+  const scorecard = useRest(
+    () => client.effectiveness(agentId, windowHours),
+    `${agentId}:${windowHours}`,
+  );
+  return (
+    <AgentEffectivenessScreen
+      period={period}
+      onPeriodChange={setPeriod}
+      data={scorecard.value ?? null}
+      loading={scorecard.loading}
+      error={described(scorecard.error, t("effectiveness"))}
+      onRetry={scorecard.retry}
     />
   );
 }
@@ -310,6 +360,8 @@ export function AgentDetailRoute({
         <InteractionsPanel endpointId={id} />
       ) : tab === "usage" ? (
         <UsagePanel endpointId={id} agentId={agentId} />
+      ) : tab === "effectiveness" ? (
+        <EffectivenessPanel agentId={agentId} client={client} />
       ) : tab === "compliance" ? (
         <CompliancePanel endpointId={id} agentId={agentId} />
       ) : tab === "policies" ? (

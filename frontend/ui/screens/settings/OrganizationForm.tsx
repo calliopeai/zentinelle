@@ -1,15 +1,15 @@
 "use client";
 
-import { Input, Section } from "@calliopelabs/ui";
+import { Field, Input, Section, DefinitionList } from "@calliopelabs/ui";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
-import { DefinitionList } from "./components/DefinitionList";
-import { FormActions, FormField, useSaveState } from "./components/FormField";
+import { FormActions, useSaveState } from "./components/FormField";
 import {
-  formatDay,
   type Organization,
   type OrganizationUpdate,
   type Save,
+  useSettingsLabels,
 } from "./model";
 
 export interface OrganizationFormProps {
@@ -22,6 +22,8 @@ export function OrganizationForm({
   organization,
   onSave,
 }: OrganizationFormProps) {
+  const t = useTranslations("settings.organizationForm");
+  const { formatDay } = useSettingsLabels();
   const settings = organization.settings ?? {};
   const initial = {
     name: organization.name ?? "",
@@ -34,9 +36,7 @@ export function OrganizationForm({
     values.name !== initial.name ||
     values.contactEmail !== initial.contactEmail ||
     values.timezone !== initial.timezone;
-  const nameError = values.name.trim()
-    ? null
-    : "The organization needs a name.";
+  const nameError = values.name.trim() ? null : t("theOrganizationNeedsAName");
   const set =
     (key: keyof typeof values) =>
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,8 +46,8 @@ export function OrganizationForm({
   return (
     <>
       <Section
-        title="Organization"
-        description="How Zentinelle AI names this organization, and where it sends mail."
+        title={t("organization")}
+        description={t("howZentinelleAiNamesThis")}
       >
         <form
           className="grid max-w-2xl gap-4"
@@ -63,63 +63,62 @@ export function OrganizationForm({
             );
           }}
         >
-          <FormField label="Name" error={dirty ? nameError : null}>
-            {(control) => (
-              <Input
-                {...control}
-                value={values.name}
-                onChange={set("name")}
-                autoComplete="organization"
-              />
-            )}
-          </FormField>
+          <Field label={t("name")} error={dirty ? nameError : null}>
+            <Input
+              value={values.name}
+              onChange={set("name")}
+              autoComplete="organization"
+            />
+          </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Contact email"
-              hint="Alerts and incident notices go here."
+            <Field
+              label={t("contactEmail")}
+              hint={t("alertsAndIncidentNoticesGo")}
             >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="email"
-                  value={values.contactEmail}
-                  onChange={set("contactEmail")}
-                  autoComplete="email"
-                />
-              )}
-            </FormField>
-            <FormField
-              label="Time zone"
-              hint="An IANA name, such as Europe/London."
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  value={values.timezone}
-                  onChange={set("timezone")}
-                />
-              )}
-            </FormField>
+              <Input
+                type="email"
+                value={values.contactEmail}
+                onChange={set("contactEmail")}
+                autoComplete="email"
+              />
+            </Field>
+            <Field label={t("timeZone")} hint={t("anIanaNameSuchAs")}>
+              <Input value={values.timezone} onChange={set("timezone")} />
+            </Field>
           </div>
           <FormActions
-            submitLabel="Save organization"
+            submitLabel={t("saveOrganization")}
             disabled={!dirty || Boolean(nameError)}
             {...save}
           />
         </form>
       </Section>
       <Section
-        title="Account"
-        description="Set when the organization was provisioned."
+        title={t("account")}
+        description={t("setWhenTheOrganizationWas")}
         divided
       >
         <DefinitionList
           items={[
-            { term: "Slug", value: organization.slug, mono: true },
-            { term: "Plan", value: organization.tier },
-            { term: "Zentinelle AI tier", value: organization.zentinelleTier },
-            { term: "Deployment", value: organization.deploymentModel },
-            { term: "Created", value: formatDay(organization.createdAt) },
+            {
+              term: t("slug"),
+              description: organization.slug ? (
+                <span className="font-mono text-xs">{organization.slug}</span>
+              ) : null,
+            },
+            { term: t("plan"), description: organization.tier },
+            {
+              term: t("zentinelleAiTier"),
+              description: organization.zentinelleTier,
+            },
+            {
+              term: t("deployment"),
+              description: organization.deploymentModel,
+            },
+            {
+              term: t("created"),
+              description: formatDay(organization.createdAt) || null,
+            },
           ]}
         />
       </Section>

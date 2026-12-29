@@ -1,9 +1,4 @@
 {
-  "user": {
-    "account": "Account",
-    "notifications": "Notifications",
-    "logout": "Log out"
-  },
   "language": {
     "label": "Language",
     "en": "English",
@@ -14,84 +9,3372 @@
     "it": "Italian",
     "pt": "Portuguese"
   },
-  "dashboard": {
-    "stats": {
-      "revenue": "Total revenue",
-      "orders": "Orders",
-      "customers": "Customers",
-      "products": "Products",
-      "fromLastMonth": "from last month"
-    }
-  },
-  "dataTable": {
-    "search": "Search…",
-    "filters": "Filters",
-    "clearAll": "Clear all",
-    "noResults": "No results.",
-    "panel": {
-      "title": "Filters",
-      "clearAll": "Clear all",
-      "all": "All",
-      "cancel": "Cancel",
-      "apply": "Apply",
-      "placeholder": "Filter by {label}…"
-    },
-    "pagination": {
-      "rowsPerPage": "Rows per page",
-      "page": "Page {current} of {total}",
-      "results": "{count, plural, one {# result} other {# results}}"
-    }
-  },
   "settings": {
-    "title": "Settings",
-    "description": "Manage your application preferences.",
-    "language": {
-      "title": "Language",
-      "description": "Choose the language used throughout the interface."
+    "labels": {
+      "enforcementModes": {
+        "monitor": "Monitor (record only)",
+        "warn": "Warn (record and notify)",
+        "block": "Block (enforce)"
+      },
+      "scopes": {
+        "read": {
+          "label": "Read",
+          "description": "Read policies, events and usage."
+        },
+        "write": {
+          "label": "Write",
+          "description": "Read, and change policies and rules."
+        },
+        "admin": {
+          "label": "Full access",
+          "description": "Everything, including settings and keys."
+        }
+      },
+      "entityTypes": {
+        "all": "All data",
+        "events": "Telemetry events",
+        "interactions": "AI interactions",
+        "scans": "Content scans",
+        "audit_logs": "Audit logs",
+        "sessions": "User sessions",
+        "secrets": "Secret access logs",
+        "usage_data": "Usage and billing data"
+      },
+      "expirationActions": {
+        "delete": "Delete permanently",
+        "anonymize": "Anonymize",
+        "archive": "Archive to cold storage",
+        "flag": "Flag for review"
+      },
+      "compliance": {
+        "none": "No specific requirement",
+        "gdpr": "GDPR (right to erasure)",
+        "ccpa": "CCPA (data deletion)",
+        "hipaa": "HIPAA (6 year minimum)",
+        "sox": "SOX (7 year minimum)",
+        "pci_dss": "PCI DSS (1 year)",
+        "soc2": "SOC 2",
+        "custom": "Custom"
+      },
+      "never": "Never",
+      "none": "None",
+      "allData": "All data",
+      "nothingSelected": "Nothing selected",
+      "users": "{count, plural, one {# user} other {# users}}",
+      "provenance": {
+        "default": "The default; never changed here.",
+        "byOn": "Set for this organization by {who} on {when}.",
+        "by": "Set for this organization by {who}.",
+        "on": "Set for this organization on {when}.",
+        "set": "Set for this organization."
+      }
     },
-    "theme": {
-      "title": "Appearance",
-      "description": "Choose your preferred color scheme.",
-      "light": "Light",
-      "dark": "Dark",
-      "system": "System"
+    "generalScreen": {
+      "tabs": {
+        "organization": "Organization",
+        "enforcement": "Enforcement",
+        "notifications": "Notifications",
+        "runtime": "Runtime",
+        "bootstrap": "Bootstrap tokens"
+      },
+      "general": "General",
+      "generalSettings": "General settings",
+      "runtimeSettings": "runtime settings",
+      "organizationSettings": "organization settings"
+    },
+    "apiKeysScreen": {
+      "apiKeys": "API keys",
+      "keysForScriptsAndServices": "Keys for scripts and services that call the Zentinelle AI API.",
+      "copyApiKey": "Copy API key",
+      "searchKeysByName": "Search keys by name",
+      "name": "Name",
+      "key": "Key",
+      "scopes": "Scopes",
+      "status": "Status",
+      "lastUsed": "Last used",
+      "created": "Created",
+      "noApiKeysYet": "No API keys yet",
+      "createAKeyForEach": "Create a key for each script or service, so revoking one stops only that caller.",
+      "noKeyMatches": "No key matches",
+      "tryAnotherNameOrClear": "Try another name, or clear the search.",
+      "theKeyStopsWorkingAt": "The key stops working at once and leaves this list. Its audit history stays.",
+      "theKeyStopsWorkingAt2": "The key stops working at once. It stays in this list as revoked, for the audit trail.",
+      "deleteKey": "Delete key",
+      "revokeKey": "Revoke key",
+      "newApiKey": "New API key",
+      "itIsShownOnlyOnce": "It is shown only once. Zentinelle AI keeps only its prefix.",
+      "iHaveCopiedIt": "I have copied it",
+      "revoke": "Revoke",
+      "delete": "Delete",
+      "never": "Never",
+      "copyNow": "Copy the key for {name} now",
+      "rowLabel": "key {name}"
+    },
+    "assistantForm": {
+      "modelAndScope": "Model and scope",
+      "leaveTheProviderAndModel": "Leave the provider and model empty to use the shared in-cluster model.",
+      "provider": "Provider",
+      "model": "Model",
+      "theProviderSDefault": "The provider's default",
+      "allowedTopics": "Allowed topics",
+      "governancePoliciesIncidents": "governance, policies, incidents",
+      "policyDrafting": "Policy drafting",
+      "theAssistantMayDraftPolicy": "The assistant may draft policy changes and stage them for approval. Needs an active provider key.",
+      "stageChanges": "Stage changes",
+      "aProviderSetUpUnder": "A provider set up under Models & usage > Providers.",
+      "commaSeparatedTheAssistantDeclines": "Comma separated. The assistant declines anything else.",
+      "stagedForApproval": "Staged for approval"
+    },
+    "assistantScreen": {
+      "assistant": "Assistant",
+      "theAssistantDocksOnThe": "The assistant docks on the right of every page. It reads what the person asking may read, and every change it drafts waits for approval.",
+      "assistantSettings": "assistant settings"
+    },
+    "bootstrapTokens": {
+      "bootstrapTokens": "Bootstrap tokens",
+      "anAgentRegistersWithA": "An agent registers with a bootstrap token, then authenticates with its own API key. Tokens are issued from the Zentinelle AI backend host, never from the browser.",
+      "copyTheGenerateCommand": "Copy the generate command",
+      "generateIntro": "Generate a token for this organization:"
+    },
+    "formField": {
+      "theChangeWasNotSaved": "The change was not saved."
+    },
+    "createApiKeyDialog": {
+      "name": "Name",
+      "nameTheKeyAfterWhat": "Name the key after what uses it.",
+      "theKeyWasNotCreated": "The key was not created.",
+      "creating": "Creating",
+      "createKey": "Create key",
+      "forScriptsAndServicesThat": "For scripts and services that call the Zentinelle AI API. Agents register with a bootstrap token instead.",
+      "cancel": "Cancel",
+      "newApiKey": "New API key"
+    },
+    "enforcementForm": {
+      "enforcement": "Enforcement",
+      "defaultsForPoliciesThatDo": "Defaults for policies that do not set their own.",
+      "defaultEnforcementMode": "Default enforcement mode",
+      "newPoliciesStartInThis": "New policies start in this mode. Monitor records what a policy would have done without acting.",
+      "auditLogging": "Audit logging",
+      "recordEveryPolicyDecisionIn": "Record every policy decision in the audit log, for compliance review.",
+      "saveEnforcement": "Save enforcement"
+    },
+    "enrollmentCodeDialog": {
+      "copyEnrollmentCode": "Copy enrollment code",
+      "copyZentinelleAiUrl": "Copy Zentinelle AI URL",
+      "expires": "Expires",
+      "done": "Done",
+      "enrollmentCode": "Enrollment code"
+    },
+    "integrationsScreen": {
+      "couldNotLoadAstroliftAi": "Could not load Astrolift AI installs",
+      "loadingAstroliftAiInstalls": "Loading Astrolift AI installs",
+      "noAstroliftAiInstallIs": "No Astrolift AI install is connected",
+      "generateAnEnrollmentCodeAnd": "Generate an enrollment code and paste it into Astrolift AI with this Zentinelle AI's URL.",
+      "integrations": "Integrations",
+      "astroliftAiInstallsConnectedTo": "Astrolift AI installs connected to this Zentinelle AI, and the clusters whose gateways they registered.",
+      "couldNotGenerateACode": "Could not generate a code",
+      "theInstallSCredentialAnd": "The install's credential and the gateway credentials of every one of its clusters stop working at once. Reconnecting takes a new enrollment code.",
+      "disconnect": "Disconnect",
+      "itsGatewaySCredentialsStop": "Its gateway's credentials stop working at once, so agents in that cluster lose access to stored provider keys until Astrolift AI registers the cluster again.",
+      "revokeCluster": "Revoke cluster {id}?",
+      "cluster": "Cluster",
+      "providerAndRegion": "Provider and region",
+      "status": "Status",
+      "health": "Health",
+      "lastSeen": "Last seen",
+      "gateway": "Gateway",
+      "noClustersRegisteredYet": "No clusters registered yet",
+      "aClusterAppearsOnceIts": "A cluster appears once its gateway registers through this install.",
+      "none": "None",
+      "couldNotGenerateACode2": "Could not generate a code.",
+      "generating": "Generating",
+      "generateEnrollmentCode": "Generate enrollment code",
+      "revoke": "Revoke",
+      "clustersOf": "Clusters of {name}",
+      "never": "Never",
+      "installLine": "Connected {connected}; last call {used}; tenants {tenants}",
+      "noneVisible": "none visible",
+      "clusterRow": "cluster {id}"
+    },
+    "legalHoldDialog": {
+      "name": "Name",
+      "type": "Type",
+      "reference": "Reference",
+      "caseOrMatterNumber": "Case or matter number",
+      "effectiveFrom": "Effective from",
+      "emptyFromNow": "Empty: from now.",
+      "endsOn": "Ends on",
+      "emptyUntilReleased": "Empty: until released.",
+      "custodianEmail": "Custodian email",
+      "allData": "All data",
+      "holdEveryKindOfData": "Hold every kind of data for this organization. Turn off to pick the kinds.",
+      "nameTheHoldUsuallyAfter": "Name the hold, usually after the matter.",
+      "pickTheDataTheHold": "Pick the data the hold covers.",
+      "theHoldCannotEndBefore": "The hold cannot end before it starts.",
+      "theHoldWasNotCreated": "The hold was not created.",
+      "creating": "Creating",
+      "createHold": "Create hold",
+      "coveredDataIsKeptPast": "Covered data is kept past every retention policy until the hold is released.",
+      "cancel": "Cancel",
+      "newLegalHold": "New legal hold"
+    },
+    "notificationsForm": {
+      "notifications": "Notifications",
+      "whereZentinelleAiSendsAlerts": "Where Zentinelle AI sends alerts and incidents.",
+      "email": "Email",
+      "slack": "Slack",
+      "postAlertsAndIncidentsTo": "Post alerts and incidents to a Slack channel through an incoming webhook.",
+      "webhookUrl": "Webhook URL",
+      "saveNotifications": "Save notifications",
+      "slackNotificationsNeedAWebhook": "Slack notifications need a webhook URL.",
+      "enterAUrlThatStarts": "Enter a URL that starts with https://.",
+      "sendAlertsAndIncidentsTo": "Send alerts and incidents to the contact email, once one is set under Organization.",
+      "sendTo": "Send alerts and incidents to {contact}."
+    },
+    "organizationForm": {
+      "organization": "Organization",
+      "howZentinelleAiNamesThis": "How Zentinelle AI names this organization, and where it sends mail.",
+      "name": "Name",
+      "contactEmail": "Contact email",
+      "alertsAndIncidentNoticesGo": "Alerts and incident notices go here.",
+      "timeZone": "Time zone",
+      "anIanaNameSuchAs": "An IANA name, such as Europe/London.",
+      "saveOrganization": "Save organization",
+      "account": "Account",
+      "setWhenTheOrganizationWas": "Set when the organization was provisioned.",
+      "slug": "Slug",
+      "plan": "Plan",
+      "zentinelleAiTier": "Zentinelle AI tier",
+      "deployment": "Deployment",
+      "created": "Created",
+      "theOrganizationNeedsAName": "The organization needs a name."
+    },
+    "retentionPolicyDialog": {
+      "name": "Name",
+      "description": "Description",
+      "data": "Data",
+      "afterItExpires": "After it expires",
+      "keepForDays": "Keep for (days)",
+      "minimumDays": "Minimum (days)",
+      "aFloorNoOneCan": "A floor no one can shorten, for regulated data.",
+      "requirement": "Requirement",
+      "priority": "Priority",
+      "theHigherNumberWinsWhen": "The higher number wins when two policies cover the same data.",
+      "enabled": "Enabled",
+      "nameThePolicy": "Name the policy.",
+      "keepDataForAtLeast": "Keep data for at least a day.",
+      "theMinimumCannotExceedThe": "The minimum cannot exceed the retention period.",
+      "thePolicyWasNotSaved": "The policy was not saved.",
+      "newRetentionPolicy": "New retention policy",
+      "saving": "Saving",
+      "savePolicy": "Save policy",
+      "createPolicy": "Create policy",
+      "anActiveLegalHoldKeeps": "An active legal hold keeps data past its expiry, whatever this policy says.",
+      "cancel": "Cancel"
+    },
+    "retentionScreen": {
+      "retentionPolicies": "Retention policies",
+      "dataItCoversFallsTo": "Data it covers falls to the next policy by priority, or is kept until deleted by hand. Nothing is deleted now.",
+      "deletePolicy": "Delete policy",
+      "legalHolds": "Legal holds",
+      "holdType": "Hold type",
+      "holdStatus": "Hold status",
+      "dataRetention": "Data retention",
+      "policies": "Policies",
+      "policy": "Policy",
+      "data": "Data",
+      "keptFor": "Kept for",
+      "then": "Then",
+      "requirement": "Requirement",
+      "enabled": "Enabled",
+      "noRetentionPolicies": "No retention policies",
+      "withoutOneZentinelleAiKeeps": "Without one, Zentinelle AI keeps every record until it is deleted by hand.",
+      "hold": "Hold",
+      "type": "Type",
+      "covers": "Covers",
+      "status": "Status",
+      "inForce": "In force",
+      "custodian": "Custodian",
+      "allTypes": "All types",
+      "allStatuses": "All statuses",
+      "noLegalHolds": "No legal holds",
+      "placeAHoldWhenLitigation": "Place a hold when litigation, an audit or an investigation needs data kept past its retention period.",
+      "noHoldMatchesTheseFilters": "No hold matches these filters",
+      "clearTheFiltersToSee": "Clear the filters to see every hold.",
+      "none": "None",
+      "retentionPoliciesApplyAgainTo": "Retention policies apply again to the data it held, so data past its period can be deleted on the next run. The hold stays on record as released.",
+      "theHoldLeavesTheRecord": "The hold leaves the record entirely. Release it instead to keep the history.",
+      "releaseHold": "Release hold",
+      "deleteHold": "Delete hold",
+      "edit": "Edit",
+      "delete": "Delete",
+      "release": "Release",
+      "newPolicy": "New policy",
+      "newLegalHold": "New legal hold",
+      "seeLegalHolds": "See legal holds",
+      "couldNotChange": "Could not change {name}.",
+      "policyRow": "policy {name}",
+      "holdRow": "hold {name}",
+      "activeHolds": "{count, plural, one {# active legal hold keeps data past these policies.} other {# active legal holds keep data past these policies.}}"
+    },
+    "revisionHistory": {
+      "revisions": "Revisions",
+      "rollingBackAppliesAnEarlier": "Rolling back applies an earlier revision as a new one.",
+      "runtimeRevisions": "Runtime revisions",
+      "rollBack": "Roll back",
+      "noRevisionsYet": "No revisions yet",
+      "everyValueIsStillThe": "Every value is still the default.",
+      "rollBackTo": "Roll back to revision {revision}",
+      "rollBackTitle": "Roll back to revision {revision}?",
+      "rollBackDescription": "The values of revision {target} become revision {next}, in effect at once for every agent and the assistant. Revision {current} stays in this list."
+    },
+    "runtimeForm": {
+      "runtime": "Runtime",
+      "captureModelDiscoveryAndThe": "Capture, model discovery and the defaults agents get when no policy says otherwise.",
+      "contentCapture": "Content capture",
+      "modelVisibility": "Model visibility",
+      "modelDiscoveryEverySeconds": "Model discovery, every (seconds)",
+      "defaultRateLimitPerMinute": "Default rate limit, per minute",
+      "defaultBudgetCents": "Default budget (cents)",
+      "taxonomyExtensions": "Taxonomy extensions",
+      "projectPhoenixClientAcme": "project:phoenix, client:acme",
+      "requireApprovalForContainment": "Require approval for containment",
+      "suspendRevokeAndToolContainment": "Suspend, revoke and tool containment wait for a person to approve the exact action.",
+      "stageChanges": "Stage changes",
+      "metadataOnly": "Metadata only",
+      "redactedContent": "Redacted content",
+      "fullContent": "Full content",
+      "enabledModels": "Enabled models",
+      "allRegisteredModels": "All registered models",
+      "modelsAPolicyApproves": "Models a policy approves",
+      "from300To86400": "From 300 to 86,400 seconds.",
+      "commaSeparatedSuchAsProject": "Comma separated, such as project:phoenix, client:acme.",
+      "stagedForApproval": "Staged for approval"
+    },
+    "settingsForbiddenScreen": {
+      "settingsNeedTheAdminRole": "Settings need the admin role",
+      "organizationSettingsApiKeysIntegrations": "Organization settings, API keys, integrations, data retention and the assistant are open to admins only. Ask an admin in your organization for access."
+    },
+    "stagedChanges": {
+      "waitingForApproval": "Waiting for approval",
+      "aStagedChangeTakesEffect": "A staged change takes effect only when it is approved and then applied.",
+      "stagedRuntimeChanges": "Staged runtime changes",
+      "nothingIsWaiting": "Nothing is waiting",
+      "stagedChangesAppearHereUntil": "Staged changes appear here until they are applied or rejected.",
+      "approve": "Approve",
+      "apply": "Apply",
+      "reject": "Reject",
+      "noSettings": "No settings",
+      "couldNot": "Could not {verb} the change.",
+      "actOn": "{verb} the change to {keys}",
+      "staged": "Staged by {by} on {on}, from revision {revision}",
+      "stagedApproved": "Staged by {by} on {on}, from revision {revision}; approved by {approver}"
+    },
+    "loaded": {
+      "couldNotLoad": "Could not load {label}"
+    },
+    "connected": {
+      "notStaged": "The change was not staged.",
+      "notMoved": "The change did not move on.",
+      "notRolledBack": "The settings were not rolled back.",
+      "organizationNotSaved": "The organization settings were not saved.",
+      "keyNotCreated": "The key was not created.",
+      "keyNotRevoked": "The key was not revoked.",
+      "keyNotDeleted": "The key was not deleted.",
+      "codeFailed": "No enrollment code was generated.",
+      "notDisconnected": "The install was not disconnected.",
+      "notRevoked": "The cluster was not revoked.",
+      "policyNotSaved": "The retention policy was not saved.",
+      "policyNotChanged": "The retention policy did not change.",
+      "policyNotDeleted": "The retention policy was not deleted.",
+      "holdNotCreated": "The legal hold was not created.",
+      "holdNotReleased": "The legal hold was not released.",
+      "holdNotDeleted": "The legal hold was not deleted."
     }
   },
-  "hooks": {
-    "title": "Hooks",
-    "description": "Interactive demos for the built-in utility hooks.",
-    "debounce": {
-      "title": "useDebounce",
-      "description": "Value updates only after typing has stopped for 300 ms.",
-      "label": "Search input",
-      "placeholder": "Type something…",
-      "raw": "Raw value",
-      "debounced": "Debounced value"
+  "ui": {
+    "shell": {
+      "skipToContent": "Skip to content",
+      "navigation": "Navigation",
+      "close": "Close"
     },
-    "localStorage": {
-      "title": "useLocalStorage",
-      "description": "Counter persisted to localStorage — survives page refresh.",
-      "label": "Count",
-      "increment": "Increment",
-      "reset": "Reset"
+    "nav": {
+      "label": "Main",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "collapseTitle": "Collapse sidebar ([)",
+      "expandTitle": "Expand sidebar ([)"
     },
-    "clipboard": {
-      "title": "useCopyToClipboard",
-      "description": "Copies text to the clipboard; button resets after 2 seconds.",
-      "label": "Text to copy",
-      "copy": "Copy",
-      "copied": "Copied!"
+    "rail": {
+      "show": "Show {label}",
+      "hide": "Hide {label}",
+      "resize": "Resize {label}",
+      "expand": "Expand {label} to full width",
+      "restore": "Restore {label} to the side"
+    },
+    "breadcrumb": {
+      "label": "Breadcrumb",
+      "switchFrom": "Switch from {label}"
+    },
+    "table": {
+      "search": "Search",
+      "clearSearch": "Clear search",
+      "results": "{count, plural, one {# result} other {# results}}",
+      "filteredResults": "Filtered results shown.",
+      "loading": "Loading",
+      "loadFailed": "Could not load {label}",
+      "requestFailed": "The request failed.",
+      "retry": "Retry",
+      "noMatches": "No matches",
+      "noMatchesDescription": "No {label} match the search.",
+      "selected": "{count, number} selected",
+      "clearSelection": "Clear",
+      "selectRow": "Select {id}",
+      "selectPage": "Select all {label} on this page",
+      "actions": "Actions",
+      "rowActions": "Actions for {label}",
+      "rowsPerPage": "Rows per page",
+      "page": "Page {page, number}",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "sortKey": "sort key {index}"
+    },
+    "states": {
+      "errorTitle": "Something went wrong",
+      "unexpected": "An unexpected error occurred.",
+      "retry": "Try again",
+      "errorId": "Error ID {digest}",
+      "loading": "Loading",
+      "learnMore": "Learn more"
+    },
+    "dialog": {
+      "close": "Close"
     },
     "confirm": {
-      "title": "useConfirm",
-      "description": "Awaits a Promise from an AlertDialog — no local dialog state required.",
-      "trigger": "Delete item",
-      "dialogTitle": "Delete this item?",
-      "dialogDescription": "This action cannot be undone.",
-      "confirmLabel": "Delete",
-      "cancelLabel": "Cancel",
-      "resultConfirmed": "Confirmed — item deleted.",
-      "resultCancelled": "Cancelled."
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "working": "Working",
+      "failed": "That did not work. Try again.",
+      "reasonRequired": "A reason is required."
+    },
+    "data": {
+      "noValue": "No data",
+      "notSet": "Not set",
+      "removeTag": "Remove {label}"
+    },
+    "user": {
+      "accountMenu": "{initials}, account menu for {name}",
+      "signOut": "Sign out"
+    },
+    "appearance": {
+      "locked": "Your organization has locked the theme. These settings are read-only.",
+      "themes": "Theme",
+      "accent": "Accent",
+      "ground": "Ground",
+      "density": "Density",
+      "corners": "Corners",
+      "reset": "Use the default",
+      "modes": {
+        "dark": "dark",
+        "light": "light"
+      },
+      "densities": {
+        "compact": {
+          "label": "Compact",
+          "hint": "Dense rows with hairline dividers"
+        },
+        "cards": {
+          "label": "Cards",
+          "hint": "Boxed items that flow into columns"
+        }
+      },
+      "cornerSquare": "Square",
+      "cornerRounded": "Rounded",
+      "cornerPixels": "{corners}px",
+      "customAccent": "Custom accent",
+      "customAccentPick": "Pick a colour",
+      "customAccentHelp": "Any colour that stands 3:1 off the ground. Status colours never change.",
+      "customAccentInvalid": "Use a hex colour such as #2f9e52.",
+      "customAccentInUse": "In use",
+      "customAccentOk": "{ratio}:1 against this ground.",
+      "customAccentFaint": "{ratio}:1 against this ground; it needs {min}:1. Try a {mode, select, dark {lighter} other {darker}} colour."
+    },
+    "chat": {
+      "conversation": "Conversation",
+      "empty": "No messages yet",
+      "emptyDescription": "Ask a question to start.",
+      "roles": {
+        "user": "You",
+        "assistant": "Zentinelle AI",
+        "system": "System",
+        "developer": "Developer",
+        "tool": "Tool"
+      },
+      "messageFrom": "Message from {speaker}",
+      "thinking": "Thinking",
+      "writing": "Still writing",
+      "jumpToLatest": "Jump to latest",
+      "runFailed": "The answer failed",
+      "retry": "Retry",
+      "composer": "Message",
+      "placeholder": "Ask Zentinelle AI...",
+      "composerHint": "Enter to send, Shift+Enter for a new line.",
+      "send": "Send",
+      "stop": "Stop generating",
+      "attachments": "Attachments",
+      "toolCall": "Tool call {name}",
+      "toolStatus": {
+        "streaming": "preparing",
+        "running": "running",
+        "complete": "done",
+        "failed": "failed",
+        "cancelled": "cancelled",
+        "approval": "needs approval"
+      },
+      "details": "Details",
+      "arguments": "Arguments",
+      "noArguments": "No arguments",
+      "result": "Result",
+      "toolError": "Error",
+      "approvalNeeded": "The assistant is waiting for your approval to run this.",
+      "approve": "Approve",
+      "deny": "Deny",
+      "approveTitle": "Run {name}?",
+      "approveDescription": "The assistant runs it with the arguments shown and continues.",
+      "denyTitle": "Deny {name}?",
+      "denyDescription": "The assistant does not run it and is told why.",
+      "denyReason": "Reason",
+      "progress": "Assistant progress",
+      "steps": "Steps",
+      "runStatus": {
+        "idle": "idle",
+        "running": "running",
+        "finished": "finished",
+        "interrupted": "waiting for you",
+        "cancelled": "stopped",
+        "error": "failed"
+      },
+      "model": "Model"
+    },
+    "agent": {
+      "open": "Open {title}",
+      "close": "Close",
+      "unread": "{count, plural, one {# unread} other {# unread}}",
+      "newConversation": "New conversation",
+      "expand": "Expand",
+      "restore": "Restore",
+      "suggestions": "Suggestions",
+      "emptyTitle": "How can I help?",
+      "emptyDescription": "Ask about your agents, policies, compliance, or anything else.",
+      "waitingOnYou": "Answer the card above to continue.",
+      "shortcut": "Shortcut {keys}",
+      "interrupt": "The assistant is waiting for you",
+      "decline": "Decline",
+      "back": "Back",
+      "sendReview": "Send review",
+      "sharedState": "Shared state"
+    }
+  },
+  "overview": {
+    "screen": {
+      "title": "Overview",
+      "description": "What your agents are doing, and what needs someone now.",
+      "error": "Could not load the overview",
+      "openAssistant": "Ask the assistant",
+      "atAGlance": "At a glance",
+      "needsAttention": "Needs attention",
+      "getStarted": "Get started",
+      "recentActivity": "Recent activity",
+      "auditLog": "Audit log",
+      "fleetEffectiveness": "Fleet effectiveness",
+      "viewAgents": "View agents",
+      "effectiveness": {
+        "scoreLabel": "Effectiveness score",
+        "scoreOutOf": "{score} / 100",
+        "scoreUnavailable": "No data yet",
+        "completionLabel": "Task completion (24h)",
+        "completionDetail": "{completed} of {total} tasks completed",
+        "noTasks": "No tasks evaluated in the last 24h",
+        "thrashingLabel": "Thrashing sessions",
+        "thrashingWarning": "{count, plural, one {# session with repeated tool loops} other {# sessions with repeated tool loops}}",
+        "thrashingClear": "No tool loops detected",
+        "approvalsLabel": "Pending approvals",
+        "approvalsWaiting": "{count, plural, one {# action awaiting decision} other {# actions awaiting decision}}",
+        "approvalsClear": "No actions waiting",
+        "statuses": {
+          "effective": "Effective",
+          "degraded": "Degraded",
+          "ineffective": "Ineffective",
+          "insufficient_data": "Insufficient data"
+        }
+      }
+    },
+    "kpis": {
+      "unavailable": "Not available",
+      "agents": {
+        "label": "Agents",
+        "none": "None registered yet",
+        "healthy": "{active} active, all healthy",
+        "unhealthy": "{active} active, {unhealthy} not healthy"
+      },
+      "policies": {
+        "label": "Policies",
+        "enabled": "{enabled} enabled"
+      },
+      "incidents": {
+        "label": "Open incidents",
+        "unread": "Could not be read",
+        "pastSla": "{count} past SLA",
+        "withinSla": "None past SLA"
+      },
+      "events": {
+        "label": "Events today",
+        "noChange": "No change from last week",
+        "up": "+{trend}% this week against last",
+        "down": "-{trend}% this week against last"
+      }
+    },
+    "attention": {
+      "label": "Needs attention",
+      "empty": {
+        "title": "Nothing needs attention",
+        "description": "No open alerts, incidents, approvals or staged changes right now."
+      },
+      "partialError": "Some signals could not be read",
+      "tones": {
+        "error": "urgent",
+        "warn": "review",
+        "info": "pending",
+        "ok": "ok",
+        "muted": "info"
+      },
+      "alerts": {
+        "title": "{count, plural, one {# open alert} other {# open alerts}}",
+        "mixed": "{critical} critical, {high} high",
+        "highOnly": "High severity"
+      },
+      "incidents": {
+        "title": "{count, plural, one {# open incident} other {# open incidents}}",
+        "pastSla": "{count} past SLA",
+        "withinSla": "Within SLA"
+      },
+      "approvals": {
+        "title": "{count, plural, one {# action waiting for approval} other {# actions waiting for approval}}",
+        "description": "Agents are holding these until someone decides"
+      },
+      "changes": {
+        "title": "{count, plural, one {# staged policy change} other {# staged policy changes}}",
+        "description": "Waiting for an admin to approve and promote"
+      },
+      "agents": {
+        "title": "{count, plural, one {# agent not healthy} other {# agents not healthy}}",
+        "description": "Not reporting a healthy heartbeat"
+      },
+      "risks": {
+        "title": "{count, plural, one {# critical risk} other {# critical risks}}",
+        "description": "In the risk register"
+      },
+      "thrashing": {
+        "title": "{count, plural, one {# thrashing session detected} other {# thrashing sessions detected}}",
+        "description": "Agents stuck in repeated identical tool-call loops"
+      }
+    },
+    "onboarding": {
+      "progress": "{done} of {total} done",
+      "progressViewer": "{done} of {total} done. An operator or admin can take the rest.",
+      "label": "Setup steps",
+      "empty": "Nothing left to set up",
+      "done": "done",
+      "toDo": "to do",
+      "steps": {
+        "register_agent": "Register an agent",
+        "create_policy": "Create a policy",
+        "enable_compliance": "Turn on a compliance framework"
+      }
+    },
+    "recentActivity": {
+      "label": "Recent activity",
+      "empty": {
+        "title": "No activity yet",
+        "description": "Changes to agents, policies and settings appear here as they happen."
+      },
+      "untitled": "Activity",
+      "time": {
+        "unknown": "Unknown time",
+        "justNow": "Just now",
+        "minutes": "{count} min ago",
+        "hours": "{count} h ago",
+        "days": "{count} d ago"
+      }
+    },
+    "assistant": {
+      "title": "Zentinelle AI",
+      "screen": {
+        "title": "Assistant",
+        "description": "Ask about your agents, policies and compliance. Actions it proposes wait for your approval.",
+        "clear": "Clear conversation"
+      },
+      "message": {
+        "welcome": "Ask about your agents, policies, compliance, or anything else.",
+        "suggestedPages": "Suggested pages",
+        "image": "image"
+      },
+      "tool": {
+        "error": "error: {message}",
+        "done": "done",
+        "results": "{count, plural, one {# result} other {# results}}",
+        "gaps": "{count, plural, one {# gap} other {# gaps}}"
+      },
+      "action": {
+        "confirmationRequired": "Confirmation required",
+        "approve": "Approve",
+        "reject": "Cancel",
+        "viewer": "An operator or admin can approve this.",
+        "status": {
+          "pending": "pending",
+          "approved": "running",
+          "completed": "completed",
+          "failed": "failed",
+          "rejected": "cancelled"
+        },
+        "executeFailed": "Failed to execute approved action"
+      },
+      "input": {
+        "placeholder": "Ask Zentinelle AI..."
+      },
+      "model": {
+        "label": "Model",
+        "loading": "Loading models"
+      }
+    }
+  },
+  "shell": {
+    "assistant": "Assistant",
+    "assistantShortcut": "{label} (])",
+    "language": "Language",
+    "languageItem": "{label}: {language}",
+    "appearance": "Appearance",
+    "documentation": "Documentation",
+    "pages": "Pages",
+    "nav": {
+      "areas": {
+        "overview": "Overview",
+        "agents": "Agents",
+        "policies": "Policies",
+        "activity": "Activity",
+        "risk": "Risk & compliance",
+        "models": "Models & usage",
+        "settings": "Settings"
+      },
+      "functions": {
+        "overview": "Overview",
+        "agents": "Agents",
+        "groups": "Groups",
+        "approvals": "Approvals",
+        "policies": "Policies",
+        "content-rules": "Content rules",
+        "prompts": "Prompt library",
+        "alerts": "Alerts",
+        "incidents": "Incidents",
+        "events": "Events",
+        "traces": "Traces",
+        "audit-log": "Audit log",
+        "risks": "Risks",
+        "compliance": "Compliance",
+        "evidence": "Evidence",
+        "reports": "Reports",
+        "usage": "Usage",
+        "models": "Models",
+        "providers": "Providers",
+        "general": "General",
+        "api-keys": "API keys",
+        "integrations": "Integrations",
+        "retention": "Data retention",
+        "assistant": "Assistant"
+      },
+      "tabs": {}
+    },
+    "languageDialog": {
+      "description": "Choose the language used throughout the interface.",
+      "apply": "Apply",
+      "cancel": "Cancel"
+    },
+    "appearanceDialog": {
+      "description": "Ground, accent, density and corners, for you on this console."
+    },
+    "assistantPlaceholder": {
+      "title": "The assistant docks here",
+      "description": "Ask about policies, agents and spend, and act on the page in view. Coming with the Zentinelle AI assistant."
+    }
+  },
+  "common": {
+    "all": "All",
+    "none": "None",
+    "never": "Never",
+    "cancel": "Cancel",
+    "done": "Done",
+    "saving": "Saving",
+    "saveChanges": "Save changes",
+    "edit": "Edit",
+    "delete": "Delete",
+    "oneTimeSecret": {
+      "copy": "Copy {label}",
+      "copied": "Copied",
+      "copiedStatus": "Copied to the clipboard.",
+      "failed": "Copy failed. Select the key and copy it by hand."
+    },
+    "from": "From",
+    "to": "To",
+    "export": "Export",
+    "exportFormat": "Format",
+    "timelineEmpty": "Nothing has happened yet.",
+    "nothing": "No {label}.",
+    "accessDenied": {
+      "title": "{what} needs the {role} role",
+      "description": "Your role cannot open {what}. Ask an organization admin if you need it.",
+      "home": "Back to Overview"
+    },
+    "forbidden": {
+      "title": "You do not have access to this page",
+      "description": "Ask an admin in your organization for access.",
+      "home": "Back to Overview"
+    }
+  },
+  "agents": {
+    "statuses": {
+      "provisioning": "Provisioning",
+      "active": "Active",
+      "suspended": "Suspended",
+      "offline": "Offline",
+      "terminated": "Terminated"
+    },
+    "health": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "unhealthy": "Unhealthy",
+      "unknown": "Unknown"
+    },
+    "types": {
+      "mcp": "MCP Server",
+      "agent_host": "Agent Host",
+      "chat": "Chat Agent",
+      "custom": "Custom"
+    },
+    "tiers": {
+      "standard": {
+        "label": "Standard",
+        "description": "The default enforcement profile."
+      },
+      "restricted": {
+        "label": "Restricted",
+        "description": "A stricter posture: block-mode defaults."
+      },
+      "trusted": {
+        "label": "Trusted",
+        "description": "A relaxed posture: audit-mode defaults."
+      }
+    },
+    "colors": {
+      "brand": "Teal",
+      "indigo": "Indigo",
+      "emerald": "Emerald",
+      "amber": "Amber",
+      "rose": "Rose",
+      "violet": "Violet",
+      "slate": "Slate"
+    },
+    "list": {
+      "title": "Agents",
+      "description": "Every agent that reports to Zentinelle AI. Open one for its activity, usage and the policies in effect.",
+      "register": "Register agent",
+      "tableLabel": "Agents",
+      "rowLabel": "agent {name}",
+      "search": "Search agents by name or id",
+      "columns": {
+        "agent": "Agent",
+        "status": "Status",
+        "health": "Health",
+        "type": "Type",
+        "group": "Group",
+        "heartbeat": "Last heartbeat"
+      },
+      "filters": {
+        "status": "Status",
+        "type": "Type"
+      },
+      "actions": {
+        "assignGroup": "Assign to a group",
+        "activate": "Activate",
+        "suspend": "Suspend",
+        "regenerateKey": "Regenerate API key"
+      },
+      "empty": {
+        "title": "No agents yet",
+        "canMutate": "Register an agent to issue its API key, or deploy one from Astrolift AI and it registers itself.",
+        "readOnly": "Agents appear here once an operator registers them or Astrolift AI deploys them."
+      },
+      "emptyFiltered": {
+        "title": "No agents match",
+        "description": "Clear the search or the filters to see every agent."
+      },
+      "errors": {
+        "notSaved": "The agent was not saved.",
+        "notRegistered": "The agent was not registered.",
+        "notSuspended": "{name} was not suspended.",
+        "notActivated": "{name} was not activated.",
+        "statusUnchanged": "The status did not change.",
+        "notAssigned": "The agent was not assigned.",
+        "notDeleted": "The agent was not deleted.",
+        "notRegenerated": "The key was not regenerated.",
+        "noKey": "The server did not return the new key."
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "description": "Its API key stops working now and its history stays in the audit log. Registering it again issues a new key.",
+        "confirm": "Delete agent"
+      },
+      "regenerate": {
+        "title": "Regenerate {name}'s API key?",
+        "description": "The current key stops working now. The agent fails its calls until it has the new one.",
+        "confirm": "Regenerate key"
+      },
+      "newKey": {
+        "title": "Copy the new API key",
+        "description": "It is shown once. Give it to the agent now.",
+        "label": "API key for {name}"
+      }
+    },
+    "form": {
+      "registerTitle": "Register an agent",
+      "editTitle": "Edit {name}",
+      "registerDescription": "Registering issues the agent's API key. Agents deployed from Astrolift AI register themselves.",
+      "editDescription": "Changes apply to the next call the agent makes.",
+      "keyTitle": "Copy the API key for {name}",
+      "keyDescription": "It is shown once. The agent sends it with every call; store it where the agent reads its secrets.",
+      "keyLabel": "API key for {name}",
+      "name": "Name",
+      "agentId": "Agent id",
+      "agentIdHint": "The slug the agent and Astrolift AI use, such as support-bot. It cannot change later.",
+      "type": "Type",
+      "typePlaceholder": "Choose a type",
+      "capabilities": "Capabilities",
+      "capabilitiesHint": "Comma separated, such as chat, tools.",
+      "metadata": "Metadata",
+      "metadataHint": "A JSON object. Policy tags such as function:customer_service go under taxonomy.",
+      "submitRegister": "Register agent",
+      "errors": {
+        "name": "A name needs at least 2 characters.",
+        "agentId": "Lowercase letters, digits and hyphens, starting and ending with a letter or digit.",
+        "agentType": "Choose the agent's type.",
+        "metadataObject": "Metadata is a JSON object, such as '{'\"team\": \"support\"'}'.",
+        "metadataJson": "This is not valid JSON."
+      },
+      "notRegistered": "The agent was not registered.",
+      "notSaved": "The agent was not saved."
+    },
+    "assign": {
+      "title": "Assign {name} to a group",
+      "description": "The group's tier sets the agent's default enforcement posture.",
+      "noGroups": "There are no groups yet. Create one under Agents, Groups.",
+      "group": "Group",
+      "loading": "Loading groups",
+      "placeholder": "Choose a group",
+      "submit": "Assign",
+      "pending": "Assigning",
+      "failed": "The agent was not assigned."
+    },
+    "detail": {
+      "tabs": {
+        "activity": "Activity",
+        "interactions": "Interactions",
+        "usage": "Usage",
+        "effectiveness": "Effectiveness",
+        "compliance": "Compliance",
+        "controls": "Controls",
+        "policies": "Policies"
+      },
+      "tabsLabel": "Agent",
+      "notFound": {
+        "title": "Agent not found",
+        "description": "No agent with the id {agentId} is registered in this organization. An agent deployed from Astrolift AI uses its deployment slug as its id.",
+        "action": "All agents"
+      },
+      "error": "Could not load the agent",
+      "loading": "Loading the agent",
+      "facts": {
+        "type": "Type",
+        "group": "Group",
+        "deployment": "Deployment",
+        "heartbeat": "Last heartbeat",
+        "owner": "Owner",
+        "apiKey": "API key",
+        "capabilities": "Capabilities",
+        "registered": "Registered"
+      },
+      "errors": {
+        "controls": "Controls could not be loaded.",
+        "action": "The control action was not applied.",
+        "policies": "Policies could not be loaded.",
+        "effectiveness": "Effectiveness could not be loaded."
+      }
+    },
+    "activity": {
+      "label": "Agent events",
+      "columns": {
+        "when": "When",
+        "event": "Event",
+        "category": "Category",
+        "user": "User",
+        "status": "Status"
+      },
+      "empty": {
+        "title": "No events yet",
+        "description": "Events appear here as the agent reports tool calls, policy checks and errors."
+      }
+    },
+    "interactions": {
+      "label": "Agent interactions",
+      "columns": {
+        "when": "When",
+        "model": "Model",
+        "user": "User",
+        "tokens": "Tokens",
+        "cost": "Est. cost",
+        "latency": "Latency",
+        "outcome": "Outcome"
+      },
+      "unknownModel": "Unknown",
+      "latency": "{ms} ms",
+      "blocked": "blocked",
+      "allowed": "allowed",
+      "violations": "{count, plural, one {# violation} other {# violations}}",
+      "empty": {
+        "title": "No interactions logged",
+        "description": "Model calls appear here once the agent sends traffic through Zentinelle AI."
+      }
+    },
+    "usage": {
+      "window": "Last 30 days",
+      "error": "Could not load usage",
+      "loading": "Loading usage",
+      "empty": {
+        "title": "No usage recorded",
+        "description": "The agent made no metered calls in this window ({window}).",
+        "action": "Open Usage"
+      },
+      "apiCalls": "API calls",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "costHint": "{window}, estimated from registry prices"
+    },
+    "effectiveness": {
+      "title": "Effectiveness scorecard",
+      "description": "Deterministic task outcomes, tool health, contract assertions and policy friction.",
+      "period": "Lookback period",
+      "loading": "Loading effectiveness",
+      "error": "Could not load effectiveness",
+      "scoreLabel": "Composite effectiveness score",
+      "scoreOutOf": "/ 100",
+      "noScore": "—",
+      "asOf": "As of {time}",
+      "avgTurns": "{turns} avg turns",
+      "metricsLabel": "Effectiveness metrics",
+      "statuses": {
+        "effective": "Effective",
+        "degraded": "Degraded",
+        "ineffective": "Ineffective",
+        "insufficient_data": "Insufficient data"
+      },
+      "stats": {
+        "completionRate": "Task completion rate",
+        "completionHint": "{completed} of {total} tasks completed",
+        "completionEmpty": "No task outcomes recorded",
+        "toolSuccessRate": "Tool success rate",
+        "toolHint": "{succeeded} of {total} calls succeeded",
+        "toolEmpty": "No tool calls recorded",
+        "thrashingTag": "{count, plural, one {# thrashing session} other {# thrashing sessions}}",
+        "costPerTask": "Cost per completed task",
+        "costHint": "Cache hit {cacheHit} · {totalCost} total",
+        "policyFriction": "Policy friction rate",
+        "frictionHint": "{blocks} blocked, {held} held of {evaluated} evaluated",
+        "frictionEmpty": "No policy evaluations recorded"
+      },
+      "assertions": {
+        "title": "Functional contract assertions",
+        "description": "Deterministic assertions evaluated against task outcomes.",
+        "empty": "No functional contract assertions were evaluated in this window.",
+        "evaluated": "Evaluated",
+        "passed": "Passed",
+        "failed": "Failed",
+        "passRate": "Pass rate",
+        "failedByType": "Failed assertions by type",
+        "failedCount": "{count, plural, one {# failure} other {# failures}}"
+      },
+      "findings": {
+        "title": "Actionable findings",
+        "description": "Deterministic signals flagging degraded effectiveness or policy friction.",
+        "empty": "No effectiveness issues detected in this window."
+      }
+    },
+    "compliance": {
+      "label": "Agent violations",
+      "columns": {
+        "when": "When",
+        "rule": "Rule",
+        "severity": "Severity",
+        "action": "Action"
+      },
+      "unnamedRule": "Unnamed rule",
+      "blocked": "Blocked",
+      "redacted": "Redacted",
+      "logged": "Logged",
+      "empty": {
+        "title": "No violations",
+        "description": "No content rule has flagged this agent's traffic.",
+        "learnMore": "All detections"
+      }
+    },
+    "controls": {
+      "loading": "Loading controls",
+      "denied": {
+        "title": "Controls need an administrator",
+        "description": "Your role can see this agent's activity but not inspect or change its operating authority."
+      },
+      "error": "Could not load controls",
+      "authority": {
+        "title": "Authority",
+        "description": "What the agent registered it may do. Policies below can narrow it."
+      },
+      "cards": {
+        "tools": "Tools",
+        "modelRoutes": "Model routes",
+        "dataAccess": "Data access",
+        "authorityTags": "Authority tags",
+        "contained": "Contained tools",
+        "budget": "Budget"
+      },
+      "noneRegistered": "None registered",
+      "nothingContained": "Nothing contained",
+      "noBudget": "No budget registered",
+      "incidents": {
+        "title": "Recent incidents",
+        "empty": "No incidents for this agent."
+      },
+      "traces": {
+        "title": "Decision traces",
+        "description": "The last control and policy decisions recorded with a trace id.",
+        "empty": "No traced decisions yet.",
+        "row": "{action}, {time}"
+      },
+      "actions": {
+        "suspend": {
+          "label": "Suspend",
+          "title": "Suspend {name}?",
+          "description": "The agent's calls are refused until an operator activates it again. Astrolift AI cannot undo an administrator's suspension."
+        },
+        "revoke": {
+          "label": "Revoke key",
+          "title": "Revoke {name}'s API key?",
+          "description": "The agent is terminated and its key stops working now. It must be registered again, with a new key, to return."
+        },
+        "emergency_stop": {
+          "label": "Emergency stop",
+          "title": "Emergency stop {name}?",
+          "description": "Terminates the agent and revokes its key at once, and records the stop as an emergency in the audit log."
+        }
+      }
+    },
+    "policies": {
+      "label": "Policies in effect",
+      "rowLabel": "policy {name}",
+      "columns": {
+        "policy": "Policy",
+        "scope": "Set at",
+        "priority": "Priority",
+        "enforcement": "Enforcement"
+      },
+      "empty": {
+        "title": "No policies apply",
+        "description": "Nothing at the organization, group, deployment or agent scope targets this agent.",
+        "action": "New policy",
+        "learnMore": "How policies resolve"
+      },
+      "tools": {
+        "title": "Tool permissions",
+        "description": "The result of every policy above, for this agent.",
+        "allowed": "Allowed",
+        "approval": "Need approval",
+        "denied": "Denied"
+      }
+    },
+    "groups": {
+      "title": "Groups",
+      "description": "Group agents by tier or role to apply shared posture defaults.",
+      "create": "New group",
+      "tableLabel": "Agent groups",
+      "rowLabel": "group {name}",
+      "search": "Search groups",
+      "tier": "Tier",
+      "columns": {
+        "group": "Group",
+        "tier": "Tier",
+        "agents": "Agents",
+        "created": "Created"
+      },
+      "empty": {
+        "title": "No groups yet",
+        "canMutate": "Create a group, then assign agents to it from the Agents list.",
+        "readOnly": "An operator creates groups and assigns agents to them."
+      },
+      "emptyFiltered": {
+        "title": "No groups match",
+        "description": "Clear the search or the tier filter to see every group."
+      },
+      "form": {
+        "newTitle": "New group",
+        "editTitle": "Edit {name}",
+        "description": "Agents in a group take its tier's enforcement defaults.",
+        "name": "Name",
+        "nameError": "A name needs at least 2 characters.",
+        "groupDescription": "Description",
+        "tier": "Tier",
+        "color": "Colour",
+        "submitCreate": "Create group",
+        "failed": "The group was not saved."
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "withAgents": "{count, plural, one {Its # agent leaves the group and falls back to the organization's defaults.} other {Its # agents leave the group and fall back to the organization's defaults.}}",
+        "empty": "No agents are in this group.",
+        "confirm": "Delete group"
+      },
+      "errors": {
+        "notSaved": "The group was not saved.",
+        "notCreated": "The group was not created.",
+        "notDeleted": "The group was not deleted."
+      }
+    },
+    "approvals": {
+      "title": "Approvals",
+      "description": "Held agent actions waiting for a decision, newest first. The inbox refreshes every 15 seconds.",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing",
+      "viewOnly": "You have view-only access. An operator or administrator approves or denies requests.",
+      "error": "The inbox is not current",
+      "loading": "Loading approvals",
+      "empty": {
+        "title": "No pending approvals",
+        "description": "Held requests appear here as agents make them. Decided and expired requests are left out.",
+        "learnMore": "Oversight policies"
+      },
+      "count": "{count, plural, one {# pending request} other {# pending requests}}",
+      "newest": ", the newest 100",
+      "approved": "Request {id} approved. The host may retry under current policy.",
+      "denied": "Request {id} denied.",
+      "errors": {
+        "refresh": "Approvals could not be refreshed.",
+        "decision": "The decision could not be confirmed. Refresh the inbox."
+      },
+      "card": {
+        "label": "Request {id}",
+        "expired": "Expired",
+        "left": "{minutes}m {seconds}s left",
+        "defaultReason": "Policy requires a human decision.",
+        "unknownAgent": "Unknown agent",
+        "notProvided": "Not provided",
+        "details": "Action details",
+        "argsTitle": "Retained tool arguments",
+        "argsMissing": "The tool arguments are not in this request. Metadata-only capture leaves them out, and a caller may omit them. See <link>content capture settings</link>.",
+        "reason": "Decision reason (optional)",
+        "reasonPlaceholder": "Why this action should proceed or be denied",
+        "approve": "Approve",
+        "deny": "Deny",
+        "saving": "Saving the decision",
+        "expiredNote": "Expired requests cannot be decided.",
+        "facts": {
+          "agent": "Agent",
+          "user": "User",
+          "action": "Action",
+          "harness": "Harness",
+          "requested": "Requested",
+          "expires": "Expires",
+          "requestId": "Request id",
+          "trace": "Trace",
+          "session": "Session",
+          "run": "Run",
+          "chat": "Chat",
+          "toolCall": "Tool call",
+          "planDigest": "Plan digest",
+          "agents": "Agents",
+          "tools": "Tools",
+          "paths": "Paths",
+          "estimatedTokens": "Estimated tokens",
+          "estimatedCost": "Estimated cost (USD)",
+          "delegationDepth": "Delegation depth",
+          "placement": "Placement"
+        }
+      }
+    }
+  },
+  "activity": {
+    "severities": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "info": "Info"
+    },
+    "alertTypes": {
+      "single_violation": "Single violation",
+      "repeated_violations": "Repeated violations",
+      "threshold_exceeded": "Threshold exceeded",
+      "anomaly_detected": "Anomaly detected",
+      "critical_violation": "Critical violation",
+      "compliance_drift": "Compliance drift",
+      "violation_spike": "Violation rate spike",
+      "policy_health": "Policy health issue",
+      "repeat_violations": "Repeat violations by user"
+    },
+    "incidentStatuses": {
+      "open": "Open",
+      "investigating": "Investigating",
+      "mitigating": "Mitigating",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
+    "incidentTypes": {
+      "policy_violation": "Policy violation",
+      "security_breach": "Security breach",
+      "data_leak": "Data leak",
+      "service_disruption": "Service disruption",
+      "compliance_breach": "Compliance breach",
+      "cost_overrun": "Cost overrun",
+      "harmful_output": "Harmful output",
+      "other": "Other"
+    },
+    "eventCategories": {
+      "telemetry": "Telemetry",
+      "audit": "Audit",
+      "alert": "Alert"
+    },
+    "eventTypes": {
+      "heartbeat": "Heartbeat",
+      "metrics": "Metrics",
+      "usage": "Usage",
+      "spawn": "Spawn",
+      "stop": "Stop",
+      "login": "Login",
+      "logout": "Logout",
+      "config_change": "Config change",
+      "secret_access": "Secret access",
+      "ai_request": "AI request",
+      "ai_response": "AI response",
+      "tool_call": "Tool call",
+      "policy_violation": "Policy violation",
+      "budget_exceeded": "Budget exceeded",
+      "endpoint_unhealthy": "Endpoint unhealthy",
+      "security_threat": "Security threat",
+      "error": "Error"
+    },
+    "eventStatuses": {
+      "pending": "pending",
+      "processing": "processing",
+      "processed": "processed",
+      "failed": "failed"
+    },
+    "auditStatuses": {
+      "success": "success",
+      "failure": "failure",
+      "denied": "denied"
+    },
+    "sla": {
+      "on_track": "on track",
+      "met": "met",
+      "at_risk": "at risk",
+      "breached": "breached"
+    },
+    "alerts": {
+      "title": "Alerts",
+      "description": "Content rule and policy violations, grouped into alerts.",
+      "mineDescription": "Notifications for you: assignments, budget warnings and risks that rise.",
+      "markAllRead": "Mark all read",
+      "tabsLabel": "Alert views",
+      "views": {
+        "open": "Open",
+        "all": "All",
+        "mine": "Mine",
+        "mineUnread": "Mine ({count})"
+      },
+      "tableLabel": "Alerts",
+      "columns": {
+        "severity": "Severity",
+        "alert": "Alert",
+        "agent": "Agent",
+        "violations": "Violations",
+        "last": "Last seen",
+        "status": "Status"
+      },
+      "filters": {
+        "severity": "Severity",
+        "type": "Type"
+      },
+      "emptyOpen": {
+        "title": "No open alerts",
+        "description": "Alerts open when an agent breaks a content rule or a policy threshold. Resolved and dismissed alerts are under All.",
+        "action": "See all alerts"
+      },
+      "emptyAll": {
+        "title": "No alerts yet",
+        "description": "Alerts open when an agent breaks a content rule or a policy threshold.",
+        "action": "Review content rules"
+      },
+      "emptyFiltered": {
+        "title": "No alerts match these filters",
+        "description": "Clear the filters to see every alert in this view."
+      },
+      "acknowledge": "Acknowledge",
+      "resolveMenu": "Resolve…",
+      "resolve": "Resolve",
+      "dismiss": "Dismiss",
+      "noActions": "No actions left",
+      "resolveDialog": {
+        "title": "Resolve this alert?",
+        "notes": "Resolution notes",
+        "placeholder": "What was done, for the audit log"
+      },
+      "errors": {
+        "acknowledge": "The alert was not acknowledged.",
+        "resolve": "The alert was not resolved.",
+        "dismiss": "The alert was not dismissed.",
+        "markRead": "The notification was not updated.",
+        "markAllRead": "The notifications were not marked read."
+      },
+      "drawer": {
+        "noDescription": "No description.",
+        "type": "Type",
+        "agent": "Agent",
+        "user": "User",
+        "violations": "Violations",
+        "first": "First violation",
+        "last": "Last violation",
+        "acknowledged": "Acknowledged",
+        "resolved": "Resolved",
+        "notes": "Resolution notes",
+        "by": "{time} by {name}"
+      },
+      "mine": {
+        "tableLabel": "Your notifications",
+        "columns": {
+          "notification": "Notification",
+          "received": "Received",
+          "status": "Status"
+        },
+        "unread": "unread",
+        "read": "read",
+        "empty": {
+          "title": "Nothing for you",
+          "description": "Incidents assigned to you, budget warnings and risks that rise land here."
+        },
+        "emptyUnread": "You have read everything",
+        "emptyFiltered": {
+          "title": "No notifications match",
+          "description": "Show every notification to see the rest."
+        },
+        "show": "Show",
+        "every": "Every notification",
+        "unreadOption": "Unread",
+        "readOption": "Read",
+        "markRead": "Mark read",
+        "markUnread": "Mark unread"
+      }
+    },
+    "incidents": {
+      "title": "Incidents",
+      "description": "What went wrong, who owns it, and how far it is from resolved.",
+      "report": "Report incident",
+      "tableLabel": "Incidents",
+      "search": "Search incidents",
+      "columns": {
+        "incident": "Incident",
+        "severity": "Severity",
+        "assignee": "Assignee",
+        "occurred": "Occurred",
+        "sla": "SLA",
+        "status": "Status"
+      },
+      "unassigned": "Unassigned",
+      "empty": {
+        "title": "No incidents",
+        "description": "Incidents open from critical alerts and anomalies, or when someone reports one."
+      },
+      "emptyFiltered": {
+        "title": "No incidents match",
+        "description": "Change the search or clear the filters."
+      },
+      "filters": {
+        "status": "Status",
+        "severity": "Severity",
+        "type": "Type"
+      },
+      "errors": {
+        "report": "The incident was not saved.",
+        "acknowledge": "The incident was not acknowledged.",
+        "resolve": "The incident was not resolved.",
+        "close": "The incident was not closed.",
+        "comments": "Comments could not be loaded.",
+        "comment": "The comment was not saved."
+      },
+      "reportDialog": {
+        "title": "Report an incident",
+        "description": "Opens an incident and notifies the people on call. Link it to an agent or a risk from the incident page.",
+        "titleField": "Title",
+        "what": "What happened",
+        "severity": "Severity",
+        "type": "Type",
+        "required": "A title and a description are required.",
+        "pending": "Reporting…",
+        "submit": "Report incident"
+      }
+    },
+    "incident": {
+      "crumb": "Incidents",
+      "title": "Incident",
+      "notFoundTitle": "Incident not found",
+      "loading": "Loading the incident",
+      "error": "Could not load the incident",
+      "notFound": {
+        "title": "This incident does not exist",
+        "description": "It may belong to another organization, or the link is wrong.",
+        "action": "Back to Incidents"
+      },
+      "tabs": {
+        "timeline": "Timeline",
+        "evidence": "Evidence",
+        "comments": "Comments",
+        "commentsCount": "Comments ({count})"
+      },
+      "tabsLabel": "Incident",
+      "acknowledge": "Acknowledge",
+      "resolve": "Resolve",
+      "close": "Close",
+      "actions": "Incident actions",
+      "downloadEvidence": "Download evidence",
+      "resolveDirect": "Resolve without acknowledging",
+      "summary": "Summary",
+      "tta": "Time to acknowledge",
+      "notAcknowledged": "Not acknowledged",
+      "ttr": "Time to resolve",
+      "stillOpen": "Still open",
+      "sla": "SLA",
+      "facts": {
+        "type": "Type",
+        "agent": "Agent",
+        "policy": "Triggering policy",
+        "risk": "Related risk",
+        "assignee": "Assignee",
+        "reportedBy": "Reported by",
+        "affected": "Affected",
+        "affectedUsers": "{count, plural, one {# user} other {# users}}",
+        "tags": "Tags",
+        "rootCause": "Root cause",
+        "impact": "Impact",
+        "resolution": "Resolution"
+      },
+      "timeline": {
+        "title": "Timeline",
+        "label": "Incident timeline",
+        "occurred": "Occurred",
+        "detected": "Detected",
+        "acknowledged": "Acknowledged",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "comment": "Comment"
+      },
+      "evidence": {
+        "title": "Evidence",
+        "description": "A signed NDJSON bundle of the audit records tied to this incident and to the correlation chain of the event that raised it.",
+        "download": "Download bundle"
+      },
+      "comments": {
+        "title": "Comments",
+        "loading": "Loading comments",
+        "error": "Could not load comments",
+        "empty": "No comments yet.",
+        "add": "Add a comment",
+        "posting": "Posting…",
+        "post": "Post comment",
+        "author": "User {id}"
+      },
+      "resolveDialog": {
+        "title": "Resolve this incident?",
+        "description": "The resolution goes on the incident and into the audit log.",
+        "label": "Resolution",
+        "placeholder": "What fixed it"
+      },
+      "closeDialog": {
+        "title": "Close this incident?",
+        "description": "A closed incident leaves the open queue. Its timeline and evidence stay.",
+        "confirm": "Close incident"
+      },
+      "commentFailed": "The comment was not saved."
+    },
+    "events": {
+      "title": "Events",
+      "description": "Telemetry, audit and alert events as agents report them.",
+      "pause": "Pause live updates",
+      "resume": "Resume live updates",
+      "newRows": "{count, plural, one {# new event} other {# new events}}",
+      "tableLabel": "Events",
+      "rowLabel": "{event} at {time}",
+      "columns": {
+        "occurred": "Occurred",
+        "event": "Event",
+        "agent": "Agent",
+        "status": "Status"
+      },
+      "empty": {
+        "title": "No events yet",
+        "description": "Agents report heartbeats, requests and violations once they run with the Zentinelle AI SDK.",
+        "action": "See agents"
+      },
+      "emptyFiltered": {
+        "title": "No events match",
+        "description": "Clear the filters to see every event."
+      },
+      "filters": {
+        "category": "Category",
+        "type": "Type"
+      },
+      "drawer": {
+        "description": "{category} event from {agent}",
+        "unknownAgent": "an unknown agent",
+        "occurred": "Occurred",
+        "processed": "Processed",
+        "notYet": "Not yet",
+        "user": "User",
+        "correlation": "Correlation id",
+        "id": "Event id",
+        "payload": "Payload"
+      }
+    },
+    "traces": {
+      "title": "Traces",
+      "description": "End-to-end OTLP execution spans, latencies, and GenAI telemetry across agents.",
+      "refresh": "Refresh",
+      "tableLabel": "Traces",
+      "rowLabel": "{name} trace from {agent} at {time}",
+      "columns": {
+        "started": "Started",
+        "trace": "Trace",
+        "agent": "Agent",
+        "models": "Models",
+        "spans": "Spans",
+        "duration": "Duration",
+        "status": "Status"
+      },
+      "status": {
+        "ok": "OK",
+        "error": "Error",
+        "unset": "Unset"
+      },
+      "filters": {
+        "window": "Window",
+        "windowOptions": {
+          "1": "Last 1 hour",
+          "6": "Last 6 hours",
+          "24": "Last 24 hours",
+          "168": "Last 7 days",
+          "720": "Last 30 days"
+        },
+        "agentPlaceholder": "Filter by agent ID",
+        "agentLabel": "Agent ID",
+        "sessionPlaceholder": "Filter by session ID",
+        "sessionLabel": "Session ID"
+      },
+      "empty": {
+        "title": "No traces yet",
+        "description": "Send OTLP spans to /api/zentinelle/v1/otlp/v1/traces to inspect agent execution waterfalls.",
+        "action": "See agents"
+      },
+      "emptyFiltered": {
+        "title": "No traces match",
+        "description": "Widen the time window or clear the agent and session filters."
+      },
+      "errors": {
+        "list": "Traces could not be loaded.",
+        "detail": "Trace spans could not be loaded."
+      },
+      "drawer": {
+        "title": "Trace waterfall",
+        "description": "{count, plural, one {# span} other {# spans}} · {duration} total",
+        "loading": "Loading spans…",
+        "traceId": "Trace ID",
+        "agentId": "Agent",
+        "sessionId": "Session",
+        "totalDuration": "Total duration",
+        "spanCount": "Spans",
+        "waterfallHeading": "Span waterfall",
+        "attributesHeading": "Telemetry attributes",
+        "noAttributes": "No telemetry attributes recorded for this span.",
+        "offset": "+{ms} offset"
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Who changed what, when, and from where. Records are hash-chained.",
+      "verify": "Verify chain",
+      "tableLabel": "Audit log",
+      "rowLabel": "{action} at {time}",
+      "search": "Search actions, resources and actors",
+      "columns": {
+        "when": "When",
+        "action": "Action",
+        "actor": "Actor",
+        "result": "Result"
+      },
+      "empty": {
+        "title": "No audit records",
+        "description": "Changes to policies, agents, keys and settings are recorded here as they happen."
+      },
+      "emptyFiltered": {
+        "title": "No records match",
+        "description": "Change the search or widen the dates."
+      },
+      "range": {
+        "between": "Exports every record from {from} to {to}. The search does not apply.",
+        "from": "Exports every record from {from} on. The search does not apply.",
+        "to": "Exports every record up to {to}. The search does not apply.",
+        "all": "Exports every record of every date. The search does not apply."
+      },
+      "formats": {
+        "csv": {
+          "label": "CSV",
+          "description": "One row per record, for a spreadsheet"
+        },
+        "ndjson": {
+          "label": "NDJSON",
+          "description": "One JSON record per line, with hashes"
+        },
+        "cef": {
+          "label": "CEF",
+          "description": "For a SIEM (Splunk, Sentinel, QRadar)"
+        },
+        "bundle": {
+          "label": "Evidence bundle",
+          "description": "Signed NDJSON with a chain checkpoint"
+        }
+      },
+      "actor": {
+        "apiKey": "API key {prefix}",
+        "system": "System"
+      },
+      "errors": {
+        "verify": "The chain could not be verified."
+      },
+      "drawer": {
+        "description": "{actor} on {resource}",
+        "when": "When",
+        "actor": "Actor",
+        "email": "Actor email",
+        "resource": "Resource",
+        "ip": "IP address",
+        "userAgent": "User agent",
+        "changes": "Changes",
+        "field": "Field",
+        "before": "Before",
+        "after": "After",
+        "details": "Details"
+      },
+      "verifyDialog": {
+        "title": "Audit chain",
+        "description": "Every record carries the hash of the one before it. A break means a record was changed or removed after it was written.",
+        "loading": "Verifying the audit chain",
+        "error": "Could not verify the chain",
+        "intact": "intact",
+        "broken": "broken",
+        "checked": "Records checked",
+        "unverifiable": "Written before hashing",
+        "brokenAt": "Broken at sequence",
+        "root": "Root hash",
+        "expected": "Expected hash",
+        "actual": "Actual hash"
+      }
+    }
+  },
+  "policies": {
+    "labels": {
+      "never": "Never",
+      "allScopes": "All scopes",
+      "allSeverities": "All severities",
+      "allStatuses": "All statuses",
+      "types": {
+        "system_prompt": "System prompt",
+        "ai_guardrail": "AI guardrail",
+        "prompt_injection": "Prompt injection",
+        "model_restriction": "Model restriction",
+        "context_limit": "Context limit",
+        "output_filter": "Output filter",
+        "agent_capability": "Agent capability",
+        "agent_memory": "Agent memory",
+        "agent_delegation": "Agent delegation",
+        "human_oversight": "Human oversight",
+        "resource_quota": "Resource quota",
+        "budget_limit": "Budget limit",
+        "rate_limit": "Rate limit",
+        "behavioral_baseline": "Behavioral baseline",
+        "tool_permission": "Tool permission",
+        "network_policy": "Network policy",
+        "secret_access": "Secret access",
+        "data_access": "Data access",
+        "audit_policy": "Audit policy",
+        "session_policy": "Session policy",
+        "session_quota": "Session quota",
+        "data_retention": "Data retention",
+        "safety_settings": "Safety settings (Gemini)",
+        "multimodal_policy": "Multimodal content"
+      },
+      "typeViews": {
+        "all": "All types",
+        "network_policy": "Network",
+        "budget_limit": "Budgets",
+        "human_oversight": "Oversight"
+      },
+      "scopes": {
+        "organization": "Organization",
+        "sub_organization": "Team or division",
+        "deployment": "Deployment",
+        "endpoint": "Agent",
+        "user": "User"
+      },
+      "enforcement": {
+        "enforce": "Enforce",
+        "audit": "Audit only",
+        "disabled": "Disabled"
+      },
+      "actions": {
+        "log": "Log",
+        "alert": "Alert",
+        "warn": "Warn",
+        "steer": "Steer",
+        "redact": "Redact",
+        "require_approval": "Require approval",
+        "block": "Block"
+      },
+      "blockLevels": {
+        "tool_call": "Block the tool call",
+        "turn": "Cancel the turn",
+        "revoke_key": "Revoke the gateway key"
+      },
+      "severities": {
+        "critical": "Critical",
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low",
+        "info": "Info"
+      },
+      "ruleTypes": {
+        "secret_detection": "Secrets and credentials",
+        "pii_detection": "PII",
+        "phi_detection": "PHI",
+        "profanity_filter": "Profanity",
+        "custom_pattern": "Custom pattern (regex)",
+        "keyword_block": "Keyword blocklist",
+        "prompt_injection": "Prompt injection",
+        "jailbreak_attempt": "Jailbreak attempt",
+        "off_topic": "Off topic",
+        "policy_violation": "Policy violation",
+        "cost_threshold": "Cost threshold",
+        "rate_anomaly": "Usage rate anomaly",
+        "token_limit": "Token limit"
+      },
+      "ruleActions": {
+        "block": "Block",
+        "warn": "Warn",
+        "log_only": "Log only",
+        "redact": "Redact",
+        "require_approval": "Require approval"
+      },
+      "scanModes": {
+        "realtime": "Real time (inline)",
+        "async": "In the background",
+        "both": "Both"
+      },
+      "changeStatuses": {
+        "draft": "Draft",
+        "validated": "Validated",
+        "staged": "Staged",
+        "approved": "Approved",
+        "promoted": "Promoted",
+        "rolled_back": "Rolled back",
+        "rejected": "Rejected"
+      },
+      "transitions": {
+        "validated": "Validate",
+        "rejected": "Reject",
+        "staged": "Stage",
+        "approved": "Approve",
+        "promoted": "Promote",
+        "rolled_back": "Roll back"
+      },
+      "promptTypes": {
+        "system": "System prompt",
+        "persona": "Persona or role",
+        "task": "Task template",
+        "chain": "Prompt chain",
+        "few_shot": "Few-shot examples",
+        "safety": "Safety and guardrails",
+        "format": "Output format"
+      },
+      "tabs": {
+        "workspace": {
+          "all": "All",
+          "hierarchy": "Hierarchy",
+          "effective": "Effective",
+          "changes": "Changes"
+        },
+        "rules": {
+          "rules": "Rules",
+          "detections": "Detections"
+        },
+        "policy": {
+          "overview": "Overview",
+          "configuration": "Configuration",
+          "scope": "Scope and effect",
+          "history": "History"
+        }
+      }
+    },
+    "analyzePanel": {
+      "couldNotAnalyzeThePolicies": "Could not analyze the policies",
+      "analyzingThePolicies": "Analyzing the policies",
+      "nothingToAnalyze": "Nothing to analyze",
+      "coverageIsMeasuredOverThe": "Coverage is measured over the policies that exist. Add a policy first.",
+      "enforced": "Enforced",
+      "auditOnly": "Audit only",
+      "offOrDisabled": "Off or disabled",
+      "typesCovered": "Types covered",
+      "none": "None.",
+      "gapsConflictsAndPoliciesWith": "Gaps, conflicts and policies with no effect.",
+      "noTwoLivePoliciesShare": "No two live policies share a type, tier and priority.",
+      "everyPolicyIsOnAnd": "Every policy is on and configured.",
+      "typesWithNoLivePolicy": "Types with no live policy",
+      "analyzeCoverage": "Analyze coverage",
+      "ofTotal": "of {total} policies",
+      "missingHint": "{count} with no live policy",
+      "conflicts": "Conflicts ({count})",
+      "conflict": "{type} at {scope} with priority {priority}, so the order they apply in is undefined.",
+      "doNothing": "Policies that do nothing ({count})",
+      "across": "{total, plural, one {# policy} other {# policies}} across {agents, plural, one {# agent} other {# agents}}.",
+      "issues": {
+        "emptyConfig": "The configuration is empty, so the policy checks nothing.",
+        "turnedOff": "The policy is turned off.",
+        "enforcementDisabled": "Enforcement is disabled, so the policy has no effect."
+      }
+    },
+    "contentRuleDrawer": {
+      "ruleConfiguration": "Rule configuration",
+      "name": "Name",
+      "description": "Description",
+      "type": "Type",
+      "severity": "Severity",
+      "onMatch": "On match",
+      "when": "When",
+      "prompts": "Prompts",
+      "answers": "Answers",
+      "conversationContext": "Conversation context",
+      "administrators": "Administrators",
+      "thePersonWhoSentIt": "The person who sent it",
+      "configuration": "Configuration",
+      "jsonPatternsKeywordsOrThresholds": "JSON: patterns, keywords or thresholds, by type.",
+      "on": "On",
+      "newContentRule": "New content rule",
+      "whatTheScannerLooksFor": "What the scanner looks for, where, and what it does on a match.",
+      "none": "None",
+      "saving": "Saving",
+      "saveRule": "Save rule",
+      "createRule": "Create rule",
+      "yourRoleCanReadContent": "Your role can read content rules but not change them.",
+      "cancel": "Cancel",
+      "configNotJson": "The configuration is not valid JSON.",
+      "scanOne": "Scan at least one of prompts, answers or context."
+    },
+    "contentRulesScreen": {
+      "contentRules": "Content rules",
+      "patternsTheScannerChecksIn": "Patterns the scanner checks in prompts, answers and context: secrets, personal data, injection attempts.",
+      "searchRules": "Search rules",
+      "ruleFilters": "Rule filters",
+      "ruleType": "Rule type",
+      "severity": "Severity",
+      "theScannerStopsCheckingFor": "The scanner stops checking for it at once. Detections it already made stay in Detections and the audit log.",
+      "deleteRule": "Delete rule",
+      "rule": "Rule",
+      "onMatch": "On match",
+      "scans": "Scans",
+      "status": "Status",
+      "detections": "Detections",
+      "allTypes": "All types",
+      "noContentRulesYet": "No content rules yet",
+      "noRulesMatch": "No rules match",
+      "tryAnotherTypeOrSeverity": "Try another type or severity, or clear the search.",
+      "none": "None",
+      "startWithSecretsAndPersonal": "Start with secrets and personal data: the two leaks that cost the most.",
+      "anOperatorOrAdministratorAdds": "An operator or administrator adds content rules. They show here once they exist.",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "testOnSampleText": "Test on sample text",
+      "duplicate": "Duplicate",
+      "delete": "Delete"
+    },
+    "detectionsScreen": {
+      "contentRules": "Content rules",
+      "detections": "Detections",
+      "blocked": "Blocked",
+      "redacted": "Redacted",
+      "scansFlagged": "Scans flagged",
+      "detectionFilters": "Detection filters",
+      "window": "Window",
+      "severity": "Severity",
+      "ruleType": "Rule type",
+      "last24Hours": "Last 24 hours",
+      "last7Days": "Last 7 days",
+      "last30Days": "Last 30 days",
+      "when": "When",
+      "rule": "Rule",
+      "matched": "Matched",
+      "outcome": "Outcome",
+      "allTypes": "All types",
+      "nothingDetectedInThisWindow": "Nothing detected in this window",
+      "theRulesRanAndMatched": "The rules ran and matched nothing. Widen the window, or check that the rules you expect are on.",
+      "reviewTheRules": "Review the rules",
+      "noDetectionsMatch": "No detections match",
+      "tryAnotherSeverityOrType": "Try another severity or type, or a wider window.",
+      "notKept": "Not kept",
+      "ofScanned": "of {count} scanned"
+    },
+    "testRuleDialog": {
+      "sampleText": "Sample text",
+      "matches": "Matches",
+      "theRuleCouldNotBe": "The rule could not be tested.",
+      "testing": "Testing",
+      "test": "Test",
+      "noMatch": "No match.",
+      "theTextIsCheckedAnd": "The text is checked and discarded. Nothing is recorded as a detection.",
+      "matched": "{count, plural, one {Matched # time.} other {Matched # times.}}"
+    },
+    "effectivePolicyScreen": {
+      "agent": "Agent",
+      "effectivePolicyIsResolvedFor": "Effective policy is resolved for one agent at a time.",
+      "noAgentsRegistered": "No agents registered",
+      "effectivePolicyIsComputedPer": "Effective policy is computed per agent. Register an agent, then come back.",
+      "goToAgents": "Go to Agents",
+      "chooseAnAgent": "Choose an agent",
+      "pickAnAgentAboveTo": "Pick an agent above to see the policies that reach it and the configuration they resolve to.",
+      "couldNotResolveTheEffective": "Could not resolve the effective policy",
+      "resolvingTheEffectivePolicy": "Resolving the effective policy",
+      "policiesInEffect": "Policies in effect",
+      "broadestFirstANarrowerTier": "Broadest first. A narrower tier, or a higher priority within a tier, wins.",
+      "noPolicyReachesThisAgent": "No policy reaches this agent",
+      "itRunsWithThePlatform": "It runs with the platform defaults. Add an organization policy to cover every agent.",
+      "resolvedConfiguration": "Resolved configuration",
+      "tools": "Tools",
+      "secrets": "Secrets",
+      "systemPrompt": "System prompt",
+      "policies": "Policies",
+      "allowed": "Allowed",
+      "denied": "Denied",
+      "needsApproval": "Needs approval",
+      "bundles": "Bundles",
+      "deniedProviders": "Denied providers",
+      "loadingAgents": "Loading agents",
+      "noSystemPromptPolicyApplies": "No system prompt policy applies.",
+      "guardrails": "Guardrails",
+      "rateLimits": "Rate limits",
+      "budget": "Budget",
+      "resourceQuotas": "Resource quotas"
+    },
+    "policiesScreen": {
+      "policies": "Policies",
+      "theRulesEveryAgentRuns": "The rules every agent runs under, from the organization down to a single user.",
+      "morePolicyActions": "More policy actions",
+      "searchPolicies": "Search policies",
+      "policyFilters": "Policy filters",
+      "policyType": "Policy type",
+      "scope": "Scope",
+      "agentsStopApplyingItAt": "Agents stop applying it at their next policy refresh. Its history stays in the audit log; the policy itself cannot be restored.",
+      "deletePolicy": "Delete policy",
+      "policy": "Policy",
+      "type": "Type",
+      "action": "Action",
+      "status": "Status",
+      "priority": "Priority",
+      "updated": "Updated",
+      "noPoliciesYet": "No policies yet",
+      "newPolicy": "New policy",
+      "noPoliciesMatch": "No policies match",
+      "tryAnotherTypeOrScope": "Try another type or scope, or clear the search.",
+      "aPolicySetsWhatAgents": "A policy sets what agents may do: budgets, tools, networks, oversight. Start with one for the whole organization.",
+      "anOperatorOrAdministratorAdds": "An operator or administrator adds policies. They show here once they exist.",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "simulateAPolicy": "Simulate a policy",
+      "analyzeCoverage": "Analyze coverage",
+      "newFromADocument": "New from a document",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "draftWithCopilot": "Draft with the copilot"
+    },
+    "policyChangesScreen": {
+      "policies": "Policies",
+      "policyChanges": "Policy changes",
+      "changeFilters": "Change filters",
+      "status": "Status",
+      "change": "Change",
+      "proposedBy": "Proposed by",
+      "updated": "Updated",
+      "noPolicyChanges": "No policy changes",
+      "aChangeSetBundlesEdits": "A change set bundles edits to several policies for review before they reach agents. The assistant drafts them; they show here once staged.",
+      "noChangesInThisStatus": "No changes in this status",
+      "chooseAnotherStatusOrAll": "Choose another status, or all statuses.",
+      "reviewedBy": "Reviewed by",
+      "approvedBy": "Approved by",
+      "staged": "Staged",
+      "promoted": "Promoted",
+      "noDescription": "No description.",
+      "notYet": "Not yet",
+      "reject": "Reject",
+      "everyPolicyInTheChange": "Every policy in the change returns to the version it had before promotion. Agents pick that up at their next refresh.",
+      "theChangeClosesAndCannot": "The change closes and cannot be reopened. Its edits never reach agents.",
+      "editsInThisChange": "Edits in this change",
+      "needsAdmin": "{steps} needs an administrator.",
+      "confirmTitle": "{step} {title}?",
+      "thisChange": "this change",
+      "rowLabel": "change {title}"
+    },
+    "policyConfigFields": {
+      "onePerLine": "One per line.",
+      "thisPolicyTypeTakesNo": "This policy type takes no configuration.",
+      "fieldErrors": {
+        "wholeNumber": "Enter a whole number.",
+        "number": "Enter a number."
+      }
+    },
+    "policyDetailScreen": {
+      "versions": "Versions",
+      "comparison": "Comparison",
+      "couldNotCompareTheVersions": "Could not compare the versions",
+      "comparing": "Comparing",
+      "policy": "Policy",
+      "couldNotLoadThePolicy": "Could not load the policy",
+      "loadingThePolicy": "Loading the policy",
+      "policyNotFound": "Policy not found",
+      "thisPolicyDoesNotExist": "This policy does not exist",
+      "itMayHaveBeenDeleted": "It may have been deleted, or the link belongs to another organization.",
+      "backToPolicies": "Back to policies",
+      "overview": "Overview",
+      "configuration": "Configuration",
+      "policyConfiguration": "Policy configuration",
+      "escalation": "Escalation",
+      "scope": "Scope",
+      "effectOverTheLast7": "Effect over the last 7 days",
+      "recentEventsReplayedAgainstThis": "Recent events replayed against this policy as it is configured now.",
+      "couldNotSimulateThePolicy": "Could not simulate the policy",
+      "simulating": "Simulating",
+      "events": "Events",
+      "wouldBlock": "Would block",
+      "wouldWarn": "Would warn",
+      "outcomeChanged": "Outcome changed",
+      "moreActionsForThisPolicy": "More actions for this policy",
+      "agentsStopApplyingItAt": "Agents stop applying it at their next policy refresh. Its history stays in the audit log; the policy itself cannot be restored.",
+      "deletePolicy": "Delete policy",
+      "version": "Version",
+      "change": "Change",
+      "by": "By",
+      "when": "When",
+      "compare": "Compare",
+      "noEarlierVersions": "No earlier versions",
+      "aVersionIsRecordedEach": "A version is recorded each time the policy is saved.",
+      "type": "Type",
+      "appliesTo": "Applies to",
+      "status": "Status",
+      "onMatch": "On match",
+      "steerMessage": "Steer message",
+      "priority": "Priority",
+      "description": "Description",
+      "created": "Created",
+      "updated": "Updated",
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed",
+      "noSummary": "No summary",
+      "system": "System",
+      "none": "None",
+      "everyAgentInTheOrganization": "Every agent in the organization, unless a narrower policy of the same type overrides it.",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "theTwoVersionsAreThe": "The two versions are the same.",
+      "edit": "Edit",
+      "seeTheHierarchy": "See the hierarchy",
+      "simulateAChange": "Simulate a change",
+      "noEventsInTheWindow": "No events in the window to replay.",
+      "simulate": "Simulate",
+      "askTheAssistant": "Ask the assistant",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "versionPair": "v{from} to v{to}",
+      "compareWith": "Compare with v{version}",
+      "createdBy": "{time} by {name}",
+      "onlyScope": "Only {scope} {name}, over any broader policy of the same type."
+    },
+    "policyEditorScreen": {
+      "yourRoleCanReadPolicies": "Your role can read policies but not change them",
+      "anOperatorOrAdministratorCreates": "An operator or administrator creates and edits policies. Ask one, or use Simulate to try a change without saving it.",
+      "backToPolicies": "Back to policies",
+      "couldNotLoadThePolicy": "Could not load the policy types",
+      "loadingThePolicyTypes": "Loading the policy types",
+      "whatItIs": "What it is",
+      "type": "Type",
+      "appliesTo": "Applies to",
+      "agent": "Agent",
+      "name": "Name",
+      "description": "Description",
+      "whyThePolicyExistsReviewers": "Why the policy exists; reviewers read this.",
+      "configuration": "Configuration",
+      "whenItMatches": "When it matches",
+      "mode": "Mode",
+      "action": "Action",
+      "whatABlockStops": "What a block stops",
+      "steerMessage": "Steer message",
+      "injectedIntoTheConversationTo": "Injected into the conversation to correct the agent.",
+      "priority": "Priority",
+      "higherWinsWithinATier": "Higher wins within a tier.",
+      "startFrom": "Start from",
+      "policyDocument": "Policy document",
+      "pasteThePolicyAsWritten": "Paste the policy as written: an acceptable use policy, a security standard, a runbook. The draft opens in the form for review; nothing is saved until you create it.",
+      "scope": "Scope",
+      "chooseAnAgent": "Choose an agent",
+      "newPolicy": "New policy",
+      "nothingInTheDocumentReads": "Nothing in the document reads as a policy. Edit it, or start blank.",
+      "saving": "Saving",
+      "saveChanges": "Save changes",
+      "createPolicy": "Create policy",
+      "readingTheDocument": "Reading the document",
+      "draftThePolicy": "Draft the policy",
+      "on": "On",
+      "choosePolicyType": "Choose a policy type.",
+      "chooseAgent": "Choose the agent this policy applies to.",
+      "wholeNumber": "Enter a whole number.",
+      "cancel": "Cancel",
+      "blank": "Blank",
+      "fromADocument": "From a document"
+    },
+    "policyHierarchyScreen": {
+      "couldNotLoadTheHierarchy": "Could not load the hierarchy",
+      "loadingTheHierarchy": "Loading the hierarchy",
+      "noTierSetsThisType": "No tier sets this type. Choose another type, or all types.",
+      "nothingToInheritYet": "Nothing to inherit yet",
+      "oncePoliciesExistThisShows": "Once policies exist, this shows which tier sets each one and where a narrower tier overrides it.",
+      "policies": "Policies",
+      "hierarchyFilters": "Hierarchy filters",
+      "policyType": "Policy type",
+      "noPoliciesAtThisTier": "No policies at this tier",
+      "showAllTypes": "Show all types",
+      "noTypePolicies": "No {type} policies",
+      "count": "{count, plural, one {# policy} other {# policies}}",
+      "tierLabel": "{scope} policies",
+      "overrides": "overrides {scope}"
+    },
+    "promptEditorScreen": {
+      "suggestedText": "Suggested text",
+      "prompt": "Prompt",
+      "couldNotLoadThePrompt": "Could not load the prompt",
+      "loadingThePrompt": "Loading the prompt",
+      "promptNotFound": "Prompt not found",
+      "thisPromptDoesNotExist": "This prompt does not exist",
+      "itMayHaveBeenDeleted": "It may have been deleted.",
+      "backToTheLibrary": "Back to the library",
+      "yourRoleCanReadPrompts": "Your role can read prompts but not write them",
+      "anOperatorOrAdministratorAdds": "An operator or administrator adds prompts to the library.",
+      "promptText": "Prompt text",
+      "yourRoleCanReadPrompts2": "Your role can read prompts but not change them.",
+      "name": "Name",
+      "type": "Type",
+      "description": "Description",
+      "whatThePromptIsFor": "What the prompt is for, for the next person who picks it.",
+      "template": "Template",
+      "featuredPromptsInYourLibrary": "Featured prompts in your library. The text is copied; the template is not changed.",
+      "draft": "Draft",
+      "draftPrompt": "Draft prompt",
+      "promptChecks": "Prompt checks",
+      "variables": "Variables",
+      "analysis": "Analysis",
+      "whoTheAgentIs": "Who the agent is",
+      "theExampleCoSupportAssistant": "the Example Co support assistant",
+      "whoItHelps": "Who it helps",
+      "customersWithQuestionsAboutTheir": "customers with questions about their orders",
+      "whatItDoes": "What it does",
+      "answersFromTheKnowledgeBase": "Answers from the knowledge base and opens a ticket when it cannot.",
+      "rulesOnePerLine": "Rules, one per line",
+      "neverPromiseARefund": "Never promise a refund.",
+      "answerFormat": "Answer format",
+      "atMostThreeShortParagraphs": "at most three short paragraphs",
+      "thePromptCouldNotBe": "The prompt could not be analyzed.",
+      "newPrompt": "New prompt",
+      "aNameIsRequired": "A name is required.",
+      "thePromptHasNoText": "The prompt has no text.",
+      "blank": "Blank",
+      "fromATemplate": "From a template",
+      "guided": "Guided",
+      "loadingTemplates": "Loading templates",
+      "chooseATemplate": "Choose a template",
+      "noFeaturedPromptsYet": "No featured prompts yet",
+      "saving": "Saving",
+      "saveChanges": "Save changes",
+      "saveToTheLibrary": "Save to the library",
+      "analyzing": "Analyzing",
+      "analyze": "Analyze",
+      "checksClaritySafetyAndLength": "Checks clarity, safety and length. The text is sent to the configured model.",
+      "anOperatorOrAdministratorCan": "An operator or administrator can run the analysis.",
+      "saved": "Saved.",
+      "answerAQuestionToStart": "Answer a question to start the draft.",
+      "noneThePromptIsThe": "None. The prompt is the same for every run.",
+      "forExample": "For example: {hint}",
+      "variableHint": "Use '{{'name'}}' for a value filled in at run time.",
+      "cancel": "Cancel",
+      "copyName": "{name} (copy)"
+    },
+    "promptLibraryScreen": {
+      "promptLibrary": "Prompt library",
+      "systemPromptsPersonasAndTemplates": "System prompts, personas and templates that policies and agents reuse.",
+      "moreWaysToStartA": "More ways to start a prompt",
+      "prompts": "Prompts",
+      "searchPrompts": "Search prompts",
+      "promptFilters": "Prompt filters",
+      "promptType": "Prompt type",
+      "featured": "Featured",
+      "itLeavesTheLibraryFor": "It leaves the library for everyone in the organization, and cannot be restored.",
+      "deletePrompt": "Delete prompt",
+      "prompt": "Prompt",
+      "type": "Type",
+      "variables": "Variables",
+      "status": "Status",
+      "version": "Version",
+      "used": "Used",
+      "updated": "Updated",
+      "allTypes": "All types",
+      "allPrompts": "All prompts",
+      "featuredOnly": "Featured only",
+      "theLibraryIsEmpty": "The library is empty",
+      "newPrompt": "New prompt",
+      "noPromptsMatch": "No prompts match",
+      "tryAnotherTypeOrClear": "Try another type, or clear the search.",
+      "untitled": "Untitled",
+      "none": "None",
+      "saveThePromptsYourAgents": "Save the prompts your agents share, so a change reaches every agent that uses them.",
+      "anOperatorOrAdministratorAdds": "An operator or administrator adds prompts. They show here once they exist.",
+      "fromATemplate": "From a template",
+      "makeACopy": "Make a copy",
+      "delete": "Delete",
+      "guided": "Guided"
+    },
+    "simulatePanel": {
+      "policyType": "Policy type",
+      "configuration": "Configuration",
+      "jsonAsThePolicyStores": "JSON, as the policy stores it.",
+      "mode": "Mode",
+      "window": "Window",
+      "simulationResult": "Simulation result",
+      "theSimulationFailed": "The simulation failed",
+      "simulating": "Simulating",
+      "wouldBlock": "Would block",
+      "wouldWarn": "Would warn",
+      "wouldPass": "Would pass",
+      "inconclusive": "Inconclusive",
+      "theEventLackedTheFields": "the event lacked the fields to decide",
+      "last24Hours": "Last 24 hours",
+      "last7Days": "Last 7 days",
+      "last30Days": "Last 30 days",
+      "enforce": "Enforce",
+      "auditOnly": "Audit only",
+      "theConfigurationIsNotValid": "The configuration is not valid JSON.",
+      "theConfigurationMustBeA": "The configuration must be a JSON object.",
+      "runSimulation": "Run simulation",
+      "replaysRecentEventsAgainstThe": "Replays recent events against the policy. Nothing is enforced and no agent is affected.",
+      "sampleOfBlockedEvents": "Sample of blocked events",
+      "simulateAPolicy": "Simulate a policy",
+      "noEvents": "No events in the last {days} days to replay. Widen the window, or simulate again once agents have run.",
+      "outcome": "Over {events} events in the last {days} days, this policy would have changed the outcome of <strong>{percent}%</strong>."
+    },
+    "policyStatus": {
+      "off": "Off"
+    },
+    "writes": {
+      "notToggled": "The policy was not turned on or off.",
+      "notDuplicated": "The policy was not duplicated.",
+      "notDeleted": "The policy was not deleted.",
+      "notSaved": "The policy was not saved.",
+      "notCreated": "The policy was not created.",
+      "ruleNotSaved": "The rule was not saved.",
+      "ruleNotCreated": "The rule was not created.",
+      "ruleNotToggled": "The rule was not turned on or off.",
+      "ruleNotDuplicated": "The rule was not duplicated.",
+      "ruleNotDeleted": "The rule was not deleted.",
+      "ruleNotTested": "The rule was not tested.",
+      "promptNotSaved": "The prompt was not saved.",
+      "promptNotCreated": "The prompt was not created.",
+      "promptNotForked": "The prompt was not copied.",
+      "promptNotDeleted": "The prompt was not deleted.",
+      "promptNotAnalyzed": "The prompt was not analyzed.",
+      "historyFailed": "The history could not be loaded.",
+      "diffFailed": "The versions could not be compared.",
+      "effectiveFailed": "The effective policy could not be resolved.",
+      "changesFailed": "The changes could not be loaded.",
+      "transitionFailed": "The change did not move on."
+    },
+    "copilot": {
+      "title": "Policy copilot",
+      "description": "Describe a policy change in plain language. Review the draft and its effect, then stage it: live policies change only through the reviewed workflow.",
+      "loading": "Loading the policy copilot",
+      "statusError": "Could not reach the policy copilot",
+      "disabled": {
+        "title": "The policy copilot is off",
+        "description": "Turn it on and set an assistant provider key in Settings, Assistant.",
+        "action": "Open assistant settings"
+      },
+      "readOnly": {
+        "title": "Drafting needs an operator",
+        "description": "Your role can read policies but not draft changes to them.",
+        "action": "Back to policies"
+      },
+      "ask": {
+        "title": "What should change?",
+        "description": "Be specific: what to allow or stop, for whom, and how strictly.",
+        "request": "Request",
+        "requestHint": "The copilot drafts a policy from it; nothing changes yet.",
+        "placeholder": "Stop support agents from using gpt-5",
+        "policy": "Compare with",
+        "policyHint": "An existing policy the draft would replace, or a new policy.",
+        "newPolicy": "A new policy",
+        "preview": "Preview the draft",
+        "previewing": "Drafting…"
+      },
+      "review": {
+        "title": "Review",
+        "description": "The draft against the live policy, and the last 7 days of events replayed against it.",
+        "stage": "Stage for review",
+        "staging": "Staging…",
+        "agents": "Agents affected",
+        "events": "Events replayed",
+        "wouldBlock": "Would block",
+        "inconclusive": "Inconclusive",
+        "changed": "Changes: {fields}.",
+        "unchanged": "The draft changes nothing.",
+        "before": "Live policy",
+        "after": "Draft"
+      },
+      "staged": {
+        "title": "Staged change",
+        "change": "Change <code>{id}</code>",
+        "needsAdmin": "The next step needs an administrator.",
+        "open": "Open in Changes"
+      },
+      "errors": {
+        "draft": "The request could not be drafted.",
+        "stage": "The draft was not staged.",
+        "transition": "The change did not move on."
+      }
+    }
+  },
+  "risk": {
+    "labels": {
+      "likelihood": {
+        "8": "Almost certain",
+        "5": "Likely",
+        "3": "Possible",
+        "2": "Unlikely",
+        "1": "Rare"
+      },
+      "impact": {
+        "1": "Negligible",
+        "2": "Minor",
+        "3": "Moderate",
+        "5": "Major",
+        "8": "Severe"
+      },
+      "categories": {
+        "security": "Security",
+        "privacy": "Privacy",
+        "compliance": "Compliance",
+        "operational": "Operational",
+        "reputational": "Reputational",
+        "financial": "Financial",
+        "ethical": "Ethical"
+      },
+      "statuses": {
+        "identified": "Identified",
+        "assessed": "Assessed",
+        "mitigating": "Mitigating",
+        "accepted": "Accepted",
+        "transferred": "Transferred",
+        "closed": "Closed"
+      },
+      "levels": {
+        "critical": "Critical",
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "evidence": {
+        "verified-operating": "Verified operating",
+        "observation-only": "Observation only",
+        "stale": "Stale",
+        "failed": "Failed",
+        "unknown": "Unknown",
+        "unverified": "Unverified",
+        "unsupported": "Unsupported"
+      },
+      "tabs": {
+        "risks": {
+          "register": "Register",
+          "overview": "Overview"
+        },
+        "compliance": {
+          "frameworks": "Frameworks",
+          "gaps": "Gaps"
+        },
+        "evidence": {
+          "coverage": "Coverage",
+          "atlas": "MITRE ATLAS",
+          "brocs": "BROCS"
+        }
+      }
+    },
+    "atlasScreen": {
+      "atlasTechniques": "ATLAS techniques",
+      "technique": "Technique",
+      "controlAndBoundary": "Control and boundary",
+      "owner": "Owner",
+      "residualRisk": "Residual risk",
+      "evidence": "Evidence",
+      "noTechniquesMapped": "No techniques mapped",
+      "theAtlasMappingFileIn": "The ATLAS mapping file in this installation is empty.",
+      "mappingPending": "Mapping pending",
+      "none": "None",
+      "unassigned": "Unassigned",
+      "sourceRetrieved": "{source}, revision {revision}, retrieved {date}.",
+      "source": "{source}, revision {revision}."
+    },
+    "brocsScreen": {
+      "brocsDomains": "BROCS domains",
+      "noDomainsMapped": "No domains mapped",
+      "theBrocsMappingFileIn": "The BROCS mapping file in this installation is empty.",
+      "build": "Build",
+      "run": "Run",
+      "observe": "Observe",
+      "control": "Control",
+      "secure": "Secure",
+      "yourPart": "Your part: {part}"
+    },
+    "complianceGapsScreen": {
+      "compliance": "Compliance",
+      "gaps": "Gaps",
+      "capability": "Capability",
+      "gap": "Gap",
+      "requiredBy": "Required by",
+      "recommendedBy": "Recommended by",
+      "noGaps": "No gaps",
+      "everyCapabilityTheTrackedFrameworks": "Every capability the tracked frameworks ask for is configured.",
+      "control": "Control",
+      "observe": "Observe",
+      "required": "Required",
+      "recommended": "Recommended"
+    },
+    "complianceScreen": {
+      "compliance": "Compliance",
+      "moreActions": "More actions",
+      "couldNotLoadComplianceCoverage": "Could not load compliance coverage",
+      "capabilitiesConfigured": "Capabilities configured",
+      "frameworksConfigured": "Frameworks configured",
+      "everyRequiredCapabilityConfigured": "Every required capability configured",
+      "requiredCapabilitiesMissing": "Required capabilities missing",
+      "acrossAllFrameworksOneCapability": "Across all frameworks; one capability can count for several",
+      "frameworks": "Frameworks",
+      "capabilityCoverage": "Capability coverage",
+      "whatZentinelleAiCanObserve": "What Zentinelle AI can observe and control, and whether a policy or rule configures it.",
+      "noCapabilityIsConfigured": "No capability is configured",
+      "applyACompliancePackOr": "Apply a compliance pack, or create the policies and content rules a framework needs.",
+      "noFrameworksTracked": "No frameworks tracked",
+      "theBackendTracksNoFrameworks": "The backend tracks no frameworks for this organization.",
+      "evidenceForAdmins": "Evidence, for admins,",
+      "unnamedCapability": "Unnamed capability",
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "runningCheck": "Running check",
+      "runCheck": "Run check",
+      "newPolicy": "New policy",
+      "evidence": "Evidence",
+      "applyACompliancePack": "Apply a compliance pack",
+      "configuredBy": "Configured by {policies}",
+      "requiredConfigured": "Required configured",
+      "caveat": "Coverage counts the capabilities your policies and rules configure. It does not prove they operate: <evidence></evidence> holds what was measured.",
+      "requiredOf": "{name}: required capabilities configured",
+      "capabilitiesOf": "{title} capabilities",
+      "noCapabilities": "No {title} capabilities"
+    },
+    "compliancePacksDialog": {
+      "couldNotApplyThePack": "Could not apply the pack",
+      "compliancePacks": "Compliance packs",
+      "noPacksAvailable": "No packs available",
+      "thisInstallationShipsNoCompliance": "This installation ships no compliance packs.",
+      "applying": "Applying",
+      "apply": "Apply",
+      "aPackCreatesOrUpdates": "A pack creates or updates the policies a framework expects. Review them in Policies before they enforce.",
+      "applyPack": "Apply a compliance pack",
+      "policies": "{count, plural, one {# policy} other {# policies}}"
+    },
+    "evidenceFrame": {
+      "evidence": "Evidence",
+      "couldNotLoadEvidence": "Could not load evidence",
+      "whatWasMeasuredControlEvidence": "What was measured: control evidence and runtime observation, apart from configuration.",
+      "refresh": "Refresh"
+    },
+    "generateReportDialog": {
+      "report": "Report",
+      "framework": "Framework",
+      "leaveAsAllFrameworksFor": "Leave as All frameworks for one report across every framework.",
+      "allFrameworks": "All frameworks",
+      "format": "Format",
+      "from": "From",
+      "to": "To",
+      "frameworkCompliance": "Framework compliance",
+      "controlCoverage": "Control coverage",
+      "violationSummary": "Violation summary",
+      "auditTrail": "Audit trail",
+      "ndjson": "NDJSON",
+      "thePeriodEndsBeforeIt": "The period ends before it starts.",
+      "generating": "Generating",
+      "generate": "Generate",
+      "reportsRunOnTheServer": "Reports run on the server and appear in the list when they are ready.",
+      "cancel": "Cancel",
+      "generateReport": "Generate a report"
+    },
+    "riskLevelBadge": {
+      "unscored": "Unscored"
+    },
+    "riskMatrix": {
+      "risksByLikelihoodRowsAnd": "Risks by likelihood (rows) and impact (columns)",
+      "cell": "{count, plural, one {# risk} other {# risks}}, likelihood {likelihood}, impact {impact}"
+    },
+    "evidenceCoverageScreen": {
+      "registeredWorkloads": "Registered workloads",
+      "observedAtRuntime": "Observed at runtime",
+      "neverObserved": "Never observed",
+      "registeredWithNoRuntimeEvent": "Registered, with no runtime event",
+      "verifiedOperating": "Verified operating",
+      "evidenceRecords": "Evidence records",
+      "workloadRuntimeCoverage": "Workload runtime coverage",
+      "workloads": "Workloads",
+      "controlEvidence": "Control evidence",
+      "workload": "Workload",
+      "registered": "Registered",
+      "runtimeEvidence": "Runtime evidence",
+      "lastObserved": "Last observed",
+      "control": "Control",
+      "status": "Status",
+      "source": "Source",
+      "captured": "Captured",
+      "expires": "Expires",
+      "noRegisteredWorkloads": "No registered workloads",
+      "workloadsAppearHereOnceAn": "Workloads appear here once an agent registers with Zentinelle AI.",
+      "openAgents": "Open Agents",
+      "noControlEvidenceOnRecord": "No control evidence on record",
+      "ciAndOperatorsRecordEvidence": "CI and operators record evidence through the evidence API; until then every control reads as unverified.",
+      "observed": "Observed",
+      "unknown": "Unknown",
+      "lastEvent": "Last event {time}"
+    },
+    "frameworkDetailScreen": {
+      "framework": "Framework",
+      "loadingTheFramework": "Loading the framework",
+      "couldNotLoadTheFramework": "Could not load the framework",
+      "frameworkNotTracked": "Framework not tracked",
+      "theFrameworksListShowsEvery": "The frameworks list shows every framework the backend tracks.",
+      "allFrameworks": "All frameworks",
+      "requiredConfigured": "Required configured",
+      "recommendedConfigured": "Recommended configured",
+      "allCapabilitiesConfigured": "All capabilities configured",
+      "missing": "Missing",
+      "requiredFirstEachNeedsA": "Required first. Each needs a policy or a content rule.",
+      "missingCapabilities": "Missing capabilities",
+      "configured": "Configured",
+      "configuredCapabilities": "Configured capabilities",
+      "frameworks": "Frameworks",
+      "nothingMissing": "Nothing missing",
+      "everyCapabilityThisFrameworkNames": "Every capability this framework names is configured.",
+      "nothingConfiguredYet": "Nothing configured yet",
+      "noEnabledCapabilitySupportsThis": "No enabled capability supports this framework.",
+      "required": "Required",
+      "recommended": "Recommended",
+      "generateReport": "Generate report",
+      "configuredBy": "Configured by {policies}",
+      "notTracked": "Zentinelle AI does not track {id}",
+      "requiredMissing": "{count} required missing"
+    },
+    "reportsScreen": {
+      "reports": "Reports",
+      "reportTypes": "Report types",
+      "all": "All",
+      "compliance": "Compliance",
+      "riskAndAudit": "Risk and audit",
+      "report": "Report",
+      "period": "Period",
+      "status": "Status",
+      "generated": "Generated",
+      "download": "Download",
+      "noReportsOfThisType": "No reports of this type",
+      "showAllReports": "Show all reports",
+      "noReportsYet": "No reports yet",
+      "controlCoverage": "Control coverage",
+      "violationSummary": "Violation summary",
+      "auditTrail": "Audit trail",
+      "complianceReport": "Compliance report",
+      "allFrameworks": "All frameworks",
+      "generateAComplianceCoverageViolation": "Generate a compliance, coverage, violation or audit report for a period.",
+      "noOneInYourOrganization": "No one in your organization has generated a report yet.",
+      "generateReport": "Generate report",
+      "jobExport": "{format} export",
+      "jobPeriod": "{from} to {to}",
+      "start": "start",
+      "now": "now"
+    },
+    "riskDetailScreen": {
+      "risk": "Risk",
+      "loadingTheRisk": "Loading the risk",
+      "couldNotLoadTheRisk": "Could not load the risk",
+      "riskNotFound": "Risk not found",
+      "thisRiskIsNotIn": "This risk is not in the register",
+      "itWasDeletedOrThe": "It was deleted, or the link is wrong.",
+      "backToTheRegister": "Back to the register",
+      "moreActions": "More actions",
+      "assessment": "Assessment",
+      "inherent": "Inherent",
+      "residualAfterMitigation": "Residual, after mitigation",
+      "notAssessed": "Not assessed",
+      "mitigationAndReview": "Mitigation and review",
+      "deleteThisRisk": "Delete this risk?",
+      "theRiskLeavesTheRegister": "The risk leaves the register. Incidents linked to it stay, without the link. This cannot be undone.",
+      "deleteRisk": "Delete risk",
+      "register": "Register",
+      "likelihood": "Likelihood",
+      "impact": "Impact",
+      "score": "Score",
+      "plan": "Plan",
+      "progress": "Progress",
+      "owner": "Owner",
+      "lastReviewed": "Last reviewed",
+      "nextReview": "Next review",
+      "identified": "Identified",
+      "incidents": "Incidents",
+      "tags": "Tags",
+      "markingReviewed": "Marking reviewed",
+      "markReviewed": "Mark reviewed",
+      "never": "Never",
+      "noneLinked": "None linked",
+      "delete": "Delete",
+      "edit": "Edit",
+      "residual": "{score}, likelihood x impact. The server leaves severity out, so it does not compare with the RPN."
+    },
+    "riskFormScreen": {
+      "theRisk": "The risk",
+      "name": "Name",
+      "description": "Description",
+      "category": "Category",
+      "status": "Status",
+      "assessment": "Assessment",
+      "beforeAnyMitigationThePreview": "Before any mitigation. The preview assumes moderate severity.",
+      "likelihood": "Likelihood",
+      "impact": "Impact",
+      "mitigation": "Mitigation",
+      "optionalUntilThereIsA": "Optional until there is a plan.",
+      "plan": "Plan",
+      "progress": "Progress",
+      "whereThePlanStandsIn": "Where the plan stands, in a line.",
+      "residualLikelihood": "Residual likelihood",
+      "notAssessed": "Not assessed",
+      "residualImpact": "Residual impact",
+      "nextReview": "Next review",
+      "register": "Register",
+      "newRisk": "New risk",
+      "editRisk": "Edit risk",
+      "aRiskNeedsAName": "A risk needs a name.",
+      "describeWhatCouldHappen": "Describe what could happen.",
+      "setBothResidualValuesOr": "Set both residual values, or neither.",
+      "couldNotSaveTheRisk": "Could not save the risk",
+      "couldNotCreateTheRisk": "Could not create the risk",
+      "saving": "Saving",
+      "saveChanges": "Save changes",
+      "createRisk": "Create risk",
+      "changingRisks": "Changing risks",
+      "backToRegister": "Back to the register",
+      "cancel": "Cancel"
+    },
+    "risksOverviewScreen": {
+      "risks": "Risks",
+      "couldNotLoadTheRisk": "Could not load the risk overview",
+      "nothingToSummarizeYet": "Nothing to summarize yet",
+      "theOverviewFillsInOnce": "The overview fills in once the register holds a risk.",
+      "openTheRegister": "Open the register",
+      "openRisks": "Open risks",
+      "critical": "Critical",
+      "rpn200OrMore": "RPN 200 or more",
+      "high": "High",
+      "rpn75To199": "RPN 75 to 199",
+      "openIncidents": "Open incidents",
+      "byLevel": "By level",
+      "loadingLevels": "Loading levels",
+      "byCategory": "By category",
+      "loadingCategories": "Loading categories",
+      "riskIndexLast30Days": "Risk index, last 30 days",
+      "theOpenRisksRpnAs": "The open risks' RPN as a share of the worst possible, 0 to 100, per day.",
+      "couldNotLoadTheTrend": "Could not load the trend",
+      "loadingTheTrend": "Loading the trend",
+      "noIncidentsWithAnSla": "No incidents with an SLA",
+      "uncategorized": "Uncategorized",
+      "ofRegister": "of {total} in the register",
+      "pastSla": "{count} of {total} past their SLA"
+    },
+    "risksScreen": {
+      "risks": "Risks",
+      "registerViews": "Register views",
+      "likelihoodAndImpact": "Likelihood and impact",
+      "selectACellToList": "Select a cell to list its risks.",
+      "list": "List",
+      "matrix": "Matrix",
+      "byRpn": "By RPN",
+      "category": "Category",
+      "status": "Status",
+      "level": "Level",
+      "risk": "Risk",
+      "incidents": "Incidents",
+      "nextReview": "Next review",
+      "likelihood": "Likelihood",
+      "impact": "Impact",
+      "residual": "Residual",
+      "noRisksInTheRegister": "No risks in the register",
+      "recordWhatCouldGoWrong": "Record what could go wrong with your agents, how likely it is and what it would cost.",
+      "newRisk": "New risk",
+      "noRisksMatch": "No risks match",
+      "noRiskMatchesThisSearch": "No risk matches this search and these filters.",
+      "anyCategory": "Any category",
+      "anyStatus": "Any status",
+      "anyLevel": "Any level",
+      "allRisks": "All risks",
+      "markReviewed": "Mark reviewed",
+      "delete": "Delete",
+      "cellFilter": "{likelihood} likelihood, {impact} impact",
+      "noOwner": "No owner",
+      "edit": "Edit",
+      "searchRisks": "Search risks"
+    },
+    "riskTrendChart": {
+      "caption": "Risk index by day",
+      "day": "Day",
+      "index": "Index",
+      "openRisks": "Open risks"
+    },
+    "connected": {
+      "notReviewed": "The risk was not marked reviewed.",
+      "notDeleted": "The risk was not deleted.",
+      "notSaved": "The risk was not saved.",
+      "notCreated": "The risk was not created.",
+      "trendFailed": "The trend could not be loaded.",
+      "checkFailed": "The compliance check did not run.",
+      "packFailed": "The pack was not applied.",
+      "evidenceFailed": "The evidence could not be loaded.",
+      "reportFailed": "The report was not started."
+    }
+  },
+  "models": {
+    "labels": {
+      "kinds": {
+        "tokens": "Daily tokens",
+        "cost": "Daily cost",
+        "agent_tokens": "Agent tokens",
+        "latency": "Endpoint latency"
+      },
+      "subjects": {
+        "all": "All agents",
+        "agent": "Unknown agent",
+        "endpoint": "Unknown endpoint"
+      },
+      "groups": {
+        "endpoint": "Agent",
+        "team": "Team",
+        "app": "App",
+        "session": "Session",
+        "task": "Task"
+      },
+      "categories": {
+        "direct": "Direct API",
+        "cloud": "Cloud and managed",
+        "inference": "Inference platforms",
+        "routing": "Routing",
+        "local": "Local and self-hosted"
+      },
+      "tabs": {
+        "overview": "Overview",
+        "budgets": "Budgets",
+        "anomalies": "Anomalies",
+        "models": "Models",
+        "routes": "Route check"
+      }
+    },
+    "anomaliesScreen": {
+      "usage": "Usage",
+      "daysAgentsAndEndpointsWell": "Days, agents and endpoints well outside their usual range over the last 30 days.",
+      "usageTabs": "Usage tabs",
+      "kind": "Kind",
+      "couldNotLoadUsage": "Could not load usage",
+      "baseline": "Baseline",
+      "tokensPerDayAgainstThe": "Tokens per day against the baseline",
+      "loadingTheBaseline": "Loading the baseline",
+      "notEnoughHistoryYetTo": "Not enough history yet to draw a baseline.",
+      "detections": "Detections",
+      "anomalies": "Anomalies",
+      "allKinds": "All kinds",
+      "subject": "Subject",
+      "observed": "Observed",
+      "expected": "Expected",
+      "deviation": "Deviation",
+      "severity": "Severity",
+      "day": "Day",
+      "noAnomaliesInTheLast": "No anomalies in the last 30 days",
+      "everyDayAgentAndEndpoint": "Every day, agent and endpoint stayed within two standard deviations of its baseline.",
+      "noAnomaliesOfThisKind": "No anomalies of this kind",
+      "chooseAllKindsToSee": "Choose All kinds to see every detection.",
+      "computedFromTheDailyUsage": "Computed from the daily usage totals each time the page opens: more than two standard deviations above the trailing seven days, or above peers. Nothing is stored, so there is nothing to acknowledge yet."
+    },
+    "budgetsScreen": {
+      "usage": "Usage",
+      "spendAdmittedAgainstBudgetPolicies": "Spend admitted against budget policies, reconciled with what each provider reports.",
+      "usageTabs": "Usage tabs",
+      "groupBy": "Group by",
+      "budgetTotals": "Budget totals",
+      "committed": "Committed",
+      "admittedByBudgetPolicies": "Admitted by budget policies",
+      "providerReported": "Provider reported",
+      "fromTheProvidersUsageApis": "From the providers' usage APIs",
+      "pendingReconciliation": "Pending reconciliation",
+      "anomalies": "Anomalies",
+      "reportedSpendDiffersFromCommitted": "Reported spend differs from committed",
+      "requests": "Requests",
+      "status": "Status",
+      "noBudgetChargesYet": "No budget charges yet",
+      "chargesAppearOnceAnAgent": "Charges appear once an agent's traffic is admitted under a budget policy.",
+      "openBudgetPolicies": "Open budget policies",
+      "notYet": "Not yet",
+      "requestsTheProviderHasNot": "Requests the provider has not reported",
+      "allCurrent": "All current",
+      "refresh": "Refresh",
+      "budgetPolicies": "Budget policies",
+      "newBudgetPolicy": "New budget policy",
+      "spendShare": "Spend share",
+      "reconciliationHealth": "Reconciliation coverage",
+      "reconciledSummary": "{percent}% reconciled ({reconciled} of {total} requests)",
+      "providerVariance": "Provider reported {percent}% of committed",
+      "spendBy": "Spend by {group}"
+    },
+    "compareModelsScreen": {
+      "compareModels": "Compare models",
+      "addAModel": "Add a model",
+      "couldNotLoadModels": "Could not load models",
+      "loadingModels": "Loading models",
+      "chooseModelsToCompare": "Choose models to compare",
+      "openModels": "Open models",
+      "provider": "Provider",
+      "modelId": "Model id",
+      "type": "Type",
+      "contextWindow": "Context window",
+      "maxOutput": "Max output",
+      "inputPrice": "Input price",
+      "outputPrice": "Output price",
+      "n1mIn100kOut": "1M in, 100K out",
+      "risk": "Risk",
+      "capabilities": "Capabilities",
+      "status": "Status",
+      "models": "Models",
+      "unknown": "Unknown",
+      "notRated": "Not rated",
+      "noneListed": "None listed",
+      "deprecated": "Deprecated",
+      "available": "Available",
+      "chooseAModel": "Choose a model",
+      "upTo": "Up to {max} models side by side, at registry prices.",
+      "addUpTo": "Add up to {max} models above, or select rows on Models.",
+      "full": "{max} chosen, the most"
+    },
+    "estimateCostDrawer": {
+      "model": "Model",
+      "pasteAPromptADocument": "Paste a prompt, a document or a conversation.",
+      "replyLength": "Reply length",
+      "estimate": "Estimate",
+      "contextWindow": "Context window",
+      "halfTheInputShortReply": "Half the input (short reply)",
+      "sameAsTheInput": "Same as the input",
+      "twiceTheInputLongReply": "Twice the input (long reply)",
+      "fourTimesTheInput": "Four times the input",
+      "input": "Input",
+      "reply": "Reply",
+      "inputPrice": "Input price",
+      "outputPrice": "Output price",
+      "atRegistryPricesThePrices": "At registry prices, the prices metering and budgets charge. Tokens are estimated as characters / 4.",
+      "noModelInTheRegistry": "No model in the registry has prices yet. Sync models from a provider to estimate costs.",
+      "prompt": "Prompt",
+      "theRegistryHasNoContext": "The registry has no context window for this model.",
+      "estimateCost": "Estimate cost",
+      "tokensCost": "{tokens} tokens, {cost}"
+    },
+    "modelsScreen": {
+      "models": "Models",
+      "theModelsAgentsMayUse": "The models agents may use, with the registry prices metering charges.",
+      "modelsTabs": "Models tabs",
+      "searchModels": "Search models",
+      "provider": "Provider",
+      "model": "Model",
+      "type": "Type",
+      "context": "Context",
+      "input": "Input",
+      "output": "Output",
+      "risk": "Risk",
+      "allProviders": "All providers",
+      "noModelsInTheRegistry": "No models in the registry",
+      "openProviders": "Open providers",
+      "noModelsMatch": "No models match",
+      "clearTheSearchOrChoose": "Clear the search or choose All providers.",
+      "unknown": "Unknown",
+      "addAProviderKeyThen": "Add a provider key, then sync its models into the registry.",
+      "anAdminAddsProviderKeys": "An admin adds provider keys and syncs their models.",
+      "estimateCost": "Estimate cost",
+      "compare": "Compare",
+      "compareUpTo": "Compare up to {max} models"
+    },
+    "providerKeyDialog": {
+      "rotate": "Rotate",
+      "add": "Add",
+      "couldNotSaveTheKey": "Could not save the key.",
+      "saving": "Saving",
+      "saveKey": "Save key",
+      "storedEncryptedAtRestZentinelle": "Stored encrypted at rest. Zentinelle AI shows only its first eight characters afterwards.",
+      "apiKey": "API key",
+      "cancel": "Cancel"
+    },
+    "providerModelsDialog": {
+      "couldNotLoadModels": "Could not load models",
+      "loadingModels": "Loading models",
+      "filterModels": "Filter models",
+      "couldNotSave": "Could not save.",
+      "saving": "Saving",
+      "save": "Save",
+      "chooseWhichModelsTheAssistant": "Choose which models the assistant offers. Hidden models keep their policies and history.",
+      "noModelsMatchTheFilter": "No models match the filter.",
+      "cancel": "Cancel",
+      "noModels": "The registry has no {provider} models yet."
+    },
+    "providersScreen": {
+      "couldNotLoadProviders": "Could not load providers",
+      "loadingProviders": "Loading providers",
+      "addAKeyToAny": "Add a key to any provider below, or set its environment variable on the server.",
+      "providers": "Providers",
+      "keysForTheModelProviders": "Keys for the model providers agents and the assistant call. Keys stored here take priority over environment keys.",
+      "show": "Show",
+      "providerKeys": "Provider keys",
+      "configured": "Configured",
+      "withAUsableKeyStored": "With a usable key, stored or from the environment",
+      "keysStoredHere": "Keys stored here",
+      "encryptedAtRest": "Encrypted at rest",
+      "theStoredKeyIsDeleted": "The stored key is deleted. Agents and the assistant fall back to the environment key, if the server has one.",
+      "removeKey": "Remove key",
+      "allProviders": "All providers",
+      "noProviders": "No providers",
+      "noProviderIsConfiguredYet": "No provider is configured yet",
+      "noProvidersInThisGroup": "No providers in this group",
+      "addAKeyToUse": "Add a key to use it",
+      "showAllProviders": "Show all providers",
+      "models": "Models",
+      "rotate": "Rotate",
+      "remove": "Remove",
+      "addKey": "Add a {provider} key",
+      "inAssistant": "Available in the assistant for {provider}",
+      "modelsFor": "Models for {provider}",
+      "rotateKey": "Rotate the {provider} key",
+      "removeKeyLabel": "Remove the {provider} key",
+      "backToModels": "Back to Models",
+      "removeKeyTitle": "Remove the {provider} key?",
+      "keyStarting": "Key starting {prefix}, updated {day}",
+      "setEnv": "Set {env} on the server",
+      "orSetEnv": "Or set {env} on the server"
+    },
+    "routeCheckScreen": {
+      "models": "Models",
+      "checkThatPolicyAllowsA": "Check that policy allows a provider and model before any traffic is sent. A check has no side effects at the provider.",
+      "modelsTabs": "Models tabs",
+      "runACheck": "Run a check",
+      "recentChecks": "Recent checks",
+      "recentRouteChecks": "Recent route checks",
+      "rolledBack": "rolled back",
+      "providerAndModel": "Provider and model",
+      "result": "Result",
+      "reason": "Reason",
+      "when": "When",
+      "control": "Control",
+      "noRouteChecksYet": "No route checks yet",
+      "runOneAboveBeforeRouting": "Run one above before routing an agent to a new provider or model.",
+      "checking": "Checking",
+      "runCheck": "Run check",
+      "rollBack": "Roll back",
+      "provider": "Provider",
+      "modelId": "Model id",
+      "rollBackRoute": "Roll back {route}",
+      "routeCheck": "Route check",
+      "backToModels": "Back to Models"
+    },
+    "usageOverviewScreen": {
+      "usage": "Usage",
+      "estimated": "Estimated",
+      "tokensCostAndLatencyAcross": "Tokens, cost and latency across every agent, from the metering records.",
+      "usageTabs": "Usage tabs",
+      "period": "Period",
+      "couldNotLoadUsage": "Could not load usage",
+      "loadingUsage": "Loading usage",
+      "noUsageInThisPeriod": "No usage in this period",
+      "usageAppearsOnceARegistered": "Usage appears once a registered agent sends traffic through Zentinelle AI. Try a longer period, or register an agent.",
+      "openAgents": "Open agents",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "meteredAtRegistryPrices": "Metered at registry prices",
+      "requests": "Requests",
+      "averageLatency": "Average latency",
+      "byDay": "By day",
+      "tokensPerDay": "Tokens per day",
+      "costPerDay": "Cost per day",
+      "whereItGoes": "Where it goes",
+      "topAgentsByCost": "Top agents by cost",
+      "noAgentReportedACost": "No agent reported a cost in this period.",
+      "slowestEndpoints": "Slowest endpoints",
+      "noEndpointMeasuredLatencyIn": "No endpoint measured latency in this period.",
+      "noEndpointMeasuredLatency": "No endpoint measured latency",
+      "activeAgents": "{count} active agents",
+      "acrossEndpoints": "Across {count, plural, one {# endpoint} other {# endpoints}}, weighted by calls",
+      "lastPeriod": "{days, plural, one {Last day} other {Last # days}}"
+    },
+    "connected": {
+      "showbackFailed": "The showback could not be loaded.",
+      "canariesFailed": "The route checks could not be loaded.",
+      "runFailed": "The route check did not run.",
+      "rollbackFailed": "The route was not rolled back.",
+      "providersFailed": "The providers could not be loaded.",
+      "keyNotSaved": "The key was not saved.",
+      "keyNotRemoved": "The key was not removed.",
+      "assistantNotChanged": "The assistant setting did not change.",
+      "modelsFailed": "The provider's models could not be loaded.",
+      "modelsNotSaved": "The models were not saved."
+    }
+  },
+  "onboarding": {
+    "wizard": {
+      "title": "Governance onboarding",
+      "description": "Answer five questions to establish your compliance baseline, model providers, budget guardrails, PII controls, and tool approvals.",
+      "stepsNavLabel": "Onboarding steps",
+      "stepCounter": "Step {current} of {total}",
+      "steps": {
+        "1": {
+          "short": "Compliance",
+          "title": "Compliance baseline",
+          "description": "Choose the primary compliance pack to seed your initial governance policies."
+        },
+        "2": {
+          "short": "Providers",
+          "title": "Model providers",
+          "description": "Select the LLM providers your agents are allowed to call."
+        },
+        "3": {
+          "short": "Budget",
+          "title": "Monthly budget & downgrade",
+          "description": "Set a monthly USD cap, soft-alert threshold, and optional automatic model downgrade."
+        },
+        "4": {
+          "short": "Data & PII",
+          "title": "Data protection & PII",
+          "description": "Choose how Zentinelle handles personally identifiable information in prompts and outputs."
+        },
+        "5": {
+          "short": "Approvals",
+          "title": "High-risk tool approvals",
+          "description": "Decide how agents execute sensitive or state-changing tools."
+        }
+      },
+      "packs": {
+        "groupLabel": "Primary compliance pack",
+        "owasp_agentic": {
+          "label": "OWASP Agentic Top 10",
+          "description": "Guardrails for prompt injection, tool misuse, memory poisoning, and rogue autonomy.",
+          "tag": "Recommended"
+        },
+        "iso_42001": {
+          "label": "ISO/IEC 42001",
+          "description": "AI Management System controls covering risk assessment, oversight, and lifecycle governance.",
+          "tag": "Standard"
+        },
+        "eu_ai_act": {
+          "label": "EU AI Act",
+          "description": "Transparency, human oversight, and risk classification baseline for EU deployments.",
+          "tag": "Regulation"
+        },
+        "eu_ai_act_annex_iii": {
+          "label": "EU AI Act (Annex III High-Risk)",
+          "description": "Strict conformity, logging, and human-in-the-loop controls for Annex III high-risk AI systems.",
+          "tag": "High-risk"
+        },
+        "soc2": {
+          "label": "SOC 2",
+          "description": "Trust Services Criteria controls for security, availability, and audit evidence.",
+          "tag": "Audit"
+        },
+        "hipaa": {
+          "label": "HIPAA",
+          "description": "PHI redaction, strict access boundaries, and retention controls for healthcare workloads.",
+          "tag": "Healthcare"
+        },
+        "gdpr": {
+          "label": "GDPR",
+          "description": "Data minimization, lawful basis logging, and PII protection for EU personal data.",
+          "tag": "Privacy"
+        },
+        "nist_ai_rmf": {
+          "label": "NIST AI RMF",
+          "description": "Govern, Map, Measure, and Manage baseline aligned with the NIST AI Risk Management Framework.",
+          "tag": "Framework"
+        }
+      },
+      "providers": {
+        "groupLabel": "Active model providers",
+        "selectHint": "Select at least one model provider to continue.",
+        "selectedCount": "{count, plural, one {# provider selected} other {# providers selected}}",
+        "anthropic": {
+          "label": "Anthropic",
+          "description": "Claude models via Anthropic API."
+        },
+        "bedrock": {
+          "label": "Amazon Bedrock",
+          "description": "Managed foundation models inside your AWS account."
+        },
+        "openai": {
+          "label": "OpenAI",
+          "description": "GPT and reasoning models via OpenAI API."
+        },
+        "google": {
+          "label": "Google",
+          "description": "Gemini models via Google AI or Vertex AI."
+        },
+        "azure_openai": {
+          "label": "Azure OpenAI",
+          "description": "Enterprise OpenAI deployments hosted on Microsoft Azure."
+        },
+        "openrouter": {
+          "label": "OpenRouter",
+          "description": "Unified routing across multiple hosted model providers."
+        },
+        "vllm": {
+          "label": "vLLM",
+          "description": "Self-hosted high-throughput OpenAI-compatible inference."
+        },
+        "ollama": {
+          "label": "Ollama",
+          "description": "Local and air-gapped open-weights model runtime."
+        }
+      },
+      "budget": {
+        "presetsLabel": "Monthly budget presets",
+        "presetAmount": "${amount}",
+        "customLabel": "Monthly USD budget cap",
+        "customHint": "Maximum monthly AI spend across your organization.",
+        "customInvalid": "Enter a budget greater than $0.",
+        "alertThresholdLabel": "Soft-alert threshold (%)",
+        "alertThresholdHint": "Notify operators when monthly spend reaches this percentage of the cap.",
+        "alertThresholdInvalid": "Enter a percentage between 1 and 100.",
+        "autoDowngradeLabel": "Auto-downgrade models near cap",
+        "autoDowngradeHint": "Route non-critical requests to lower-cost models once the soft-alert threshold is crossed instead of hard-blocking."
+      },
+      "pii": {
+        "groupLabel": "Data protection and PII handling",
+        "audit": {
+          "label": "Audit only",
+          "description": "Detect and log PII in telemetry without modifying or blocking requests."
+        },
+        "pseudonymize": {
+          "label": "Pseudonymize (reversible per-session)",
+          "description": "Replace PII with deterministic per-session tokens before model calls and restore in responses."
+        },
+        "block": {
+          "label": "Block",
+          "description": "Reject requests containing unredacted PII before they leave your boundary."
+        }
+      },
+      "approvals": {
+        "groupLabel": "High-risk tool approval policy",
+        "auto_allow": {
+          "label": "Auto-allow",
+          "description": "Permit tool calls with full audit logging and no interactive pause."
+        },
+        "require_approval": {
+          "label": "Require approval (AHP human-in-the-loop)",
+          "description": "Pause high-risk tool executions until an operator approves via the Agent Handshake Protocol."
+        },
+        "strict_contain": {
+          "label": "Strict contain",
+          "description": "Deny high-risk or state-changing tools by default unless explicitly allowlisted per agent."
+        }
+      },
+      "summary": {
+        "title": "Governance plan summary",
+        "description": "Review your baseline before applying.",
+        "compliance": "Compliance baseline",
+        "providers": "Model providers",
+        "noProviders": "None selected",
+        "budget": "Monthly budget",
+        "budgetValue": "${amount}/mo · {threshold}% alert",
+        "downgradeOn": "Auto-downgrade enabled",
+        "downgradeOff": "Hard cap enforcement",
+        "pii": "Data protection & PII",
+        "approvals": "High-risk tool approvals"
+      },
+      "actions": {
+        "back": "Back",
+        "next": "Next",
+        "apply": "Apply baseline",
+        "applying": "Applying baseline...",
+        "retry": "Retry apply",
+        "goToDashboard": "Go to dashboard",
+        "runAgain": "Configure another baseline"
+      },
+      "error": {
+        "title": "Could not apply governance baseline"
+      },
+      "applied": {
+        "badge": "Baseline active",
+        "title": "Governance baseline applied",
+        "description": "Your compliance pack and budget guardrail are now active for this organization.",
+        "packLabel": "Compliance pack",
+        "policiesCreatedLabel": "Policies created",
+        "policiesUpdatedLabel": "Policies updated",
+        "budgetPolicyLabel": "Budget policy",
+        "policiesCount": "{count, plural, one {# policy} other {# policies}}"
+      },
+      "connected": {
+        "packActivationFailed": "Could not activate the selected compliance pack.",
+        "budgetPolicyFailed": "Could not create the monthly budget policy.",
+        "budgetPolicyName": "Monthly AI Budget Baseline",
+        "budgetPolicyDescription": "Created by the governance onboarding wizard (${amount}/mo cap, {threshold}% alert threshold)."
+      }
     }
   }
 }

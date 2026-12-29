@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -25,6 +27,31 @@ type Config struct {
 	// Used only when AllowEnvProviderKeys is set, and only for a tenant with
 	// no key stored in Zentinelle (#380).
 	ProviderAPIKeys map[string]string
+
+	// ProviderBaseURLs overrides upstream base URLs per provider name, loaded
+	// from provider-specific environment variables (VLLM_BASE_URL,
+	// OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, AZURE_OPENAI_ENDPOINT).
+	ProviderBaseURLs map[string]string
+
+	// MCPUpstreams maps MCP server names to their upstream JSON-RPC endpoint
+	// URLs, loaded from MCP_UPSTREAMS (JSON object or comma-separated name=url
+	// pairs) (#580).
+	MCPUpstreams map[string]string
+
+	// MCPStrictDigestPin rejects tools/list responses with HTTP 403 / JSON-RPC
+	// error -32004 when a server's canonicalized tool manifest SHA-256 digest
+	// changes after being pinned: MCP_STRICT_DIGEST_PIN, false by default.
+	MCPStrictDigestPin bool
+
+	// AutoPromptCache automatically injects Anthropic prompt-caching
+	// cache_control breakpoints on large system prompts and tool definitions
+	// (#595): AUTO_PROMPT_CACHE, false by default.
+	AutoPromptCache bool
+
+	// AutoPromptCacheMinChars is the minimum character length for a system
+	// prompt or serialized tools array to receive automatic prompt-cache
+	// injection (#595): AUTO_PROMPT_CACHE_MIN_CHARS, 4096 by default.
+	AutoPromptCacheMinChars int
 
 	// AllowEnvProviderKeys lets ProviderAPIKeys serve a request whose tenant
 	// has no stored key. Single-tenant only: an env key is one account's key,
@@ -207,6 +234,39 @@ func LoadConfig() (*Config, error) {
 	}
 
 	providerKeys := loadProviderKeys(os.Environ())
+	providerBaseURLs := loadProviderBaseURLs()
+
+	mcpUpstreams, err := parseMCPUpstreams(os.Getenv("MCP_UPSTREAMS"))
+	if err != nil {
+		return nil, err
+	}
+
+	mcpStrictDigestPin := false
+	if v := os.Getenv("MCP_STRICT_DIGEST_PIN"); v != "" {
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid MCP_STRICT_DIGEST_PIN value %q: %w", v, err)
+		}
+		mcpStrictDigestPin = parsed
+	}
+
+	autoPromptCache := false
+	if v := os.Getenv("AUTO_PROMPT_CACHE"); v != "" {
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid AUTO_PROMPT_CACHE value %q: %w", v, err)
+		}
+		autoPromptCache = parsed
+	}
+
+	autoPromptCacheMinChars := defaultAutoPromptCacheMinChars
+	if v := os.Getenv("AUTO_PROMPT_CACHE_MIN_CHARS"); v != "" {
+		parsed, err := strconv.Atoi(v)
+		if err != nil || parsed <= 0 {
+			return nil, fmt.Errorf("invalid AUTO_PROMPT_CACHE_MIN_CHARS value %q", v)
+		}
+		autoPromptCacheMinChars = parsed
+	}
 
 	// A gateway with nowhere to get a provider key would start cleanly and
 	// then refuse every request, which is the failure that looks like health.
@@ -220,7 +280,12 @@ func LoadConfig() (*Config, error) {
 		Port:                  port,
 		ZentinelleURL:         zentinelleURL,
 		ProviderAPIKeys:       providerKeys,
-		AllowEnvProviderKeys:  allowEnvKeys,
+		ProviderBaseURLs:      providerBaseURLs,
+		MCPUpstreams:            mcpUpstreams,
+		MCPStrictDigestPin:      mcpStrictDigestPin,
+		AutoPromptCache:         autoPromptCache,
+		AutoPromptCacheMinChars: autoPromptCacheMinChars,
+		AllowEnvProviderKeys:    allowEnvKeys,
 		GatewayCredential:     gatewayCredential,
 		GatewayCredentialFile: gatewayCredentialFile,
 		TenantID:              os.Getenv("ZENTINELLE_TENANT_ID"),
@@ -266,9 +331,30 @@ func loadProviderKeys(environ []string) map[string]string {
 		{"OPENAI_API_KEY", "openai"},
 		{"ANTHROPIC_API_KEY", "anthropic"},
 		{"GOOGLE_API_KEY", "google"},
+		{"OPENROUTER_API_KEY", "openrouter"},
+		{"AZURE_OPENAI_API_KEY", "azure_openai"},
+		{"AWS_BEARER_TOKEN_BEDROCK", "bedrock"},
 	} {
 		if v := os.Getenv(legacy.env); v != "" {
 			keys[legacy.provider] = v
+		}
+	}
+
+	if keys["bedrock"] == "" {
+		if ak, sk := os.Getenv("AWS_ACCESS_KEY_ID"), os.Getenv("AWS_SECRET_ACCESS_KEY"); ak != "" && sk != "" {
+			payload := map[string]string{
+				"access_key_id":     ak,
+				"secret_access_key": sk,
+			}
+			if token := os.Getenv("AWS_SESSION_TOKEN"); token != "" {
+				payload["session_token"] = token
+			}
+			if region := firstNonEmpty(os.Getenv("AWS_REGION"), os.Getenv("AWS_DEFAULT_REGION")); region != "" {
+				payload["region"] = region
+			}
+			if encoded, err := json.Marshal(payload); err == nil {
+				keys["bedrock"] = string(encoded)
+			}
 		}
 	}
 
@@ -302,6 +388,32 @@ func (c *Config) ProviderKeys() []string {
 	return configured
 }
 
+// loadProviderBaseURLs reads configurable upstream base URLs for self-hosted
+// and deployment-specific providers (vLLM, Ollama, OpenAI-compatible, Azure OpenAI).
+func loadProviderBaseURLs() map[string]string {
+	urls := map[string]string{}
+	for _, spec := range []struct{ env, provider string }{
+		{"VLLM_BASE_URL", "vllm"},
+		{"OLLAMA_BASE_URL", "ollama"},
+		{"OPENAI_COMPATIBLE_BASE_URL", "openai_compatible"},
+		{"AZURE_OPENAI_ENDPOINT", "azure_openai"},
+	} {
+		if v := strings.TrimRight(strings.TrimSpace(os.Getenv(spec.env)), "/"); v != "" {
+			urls[spec.provider] = v
+		}
+	}
+	return urls
+}
+
+// BaseURLForProvider returns the configured base URL override for the given
+// provider, or empty string when none is configured.
+func (c *Config) BaseURLForProvider(provider string) string {
+	if c == nil || c.ProviderBaseURLs == nil {
+		return ""
+	}
+	return c.ProviderBaseURLs[provider]
+}
+
 // KeyForProvider returns the API key for the given provider, or empty string.
 func (c *Config) KeyForProvider(provider string) string {
 	return c.ProviderAPIKeys[provider]
@@ -324,4 +436,57 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// parseMCPUpstreams parses MCP_UPSTREAMS from either a JSON object
+// (e.g. {"github":"https://mcp.github.example/mcp"}) or comma-separated
+// name=url pairs (e.g. github=https://mcp.github.example/mcp,postgres=http://pg-mcp:8080/mcp).
+func parseMCPUpstreams(raw string) (map[string]string, error) {
+	upstreams := map[string]string{}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return upstreams, nil
+	}
+
+	if strings.HasPrefix(trimmed, "{") {
+		var parsed map[string]string
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+			return nil, fmt.Errorf("invalid MCP_UPSTREAMS JSON: %w", err)
+		}
+		for name, rawURL := range parsed {
+			if err := addMCPUpstream(upstreams, name, rawURL); err != nil {
+				return nil, err
+			}
+		}
+		return upstreams, nil
+	}
+
+	for _, entry := range strings.Split(trimmed, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		name, rawURL, ok := strings.Cut(entry, "=")
+		if !ok {
+			return nil, fmt.Errorf("invalid MCP_UPSTREAMS entry %q: expected name=url", entry)
+		}
+		if err := addMCPUpstream(upstreams, name, rawURL); err != nil {
+			return nil, err
+		}
+	}
+	return upstreams, nil
+}
+
+func addMCPUpstream(upstreams map[string]string, name, rawURL string) error {
+	name = strings.TrimSpace(name)
+	rawURL = strings.TrimRight(strings.TrimSpace(rawURL), "/")
+	if name == "" || strings.ContainsAny(name, "/ \t\r\n") {
+		return fmt.Errorf("invalid MCP upstream name %q", name)
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("invalid MCP upstream URL %q for server %q", rawURL, name)
+	}
+	upstreams[name] = rawURL
+	return nil
 }

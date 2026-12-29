@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CapabilityProvider } from "@/components/PermissionGuard";
 import type { EndpointData } from "@/graphql/agents/types";
-import { ConfirmProvider } from "@/hooks/use-confirm";
 import messages from "@/messages/en.json";
 
 import AgentsPage from "./page";
@@ -75,9 +74,7 @@ function renderPage() {
             capabilities: ["view"],
           }}
         >
-          <ConfirmProvider>
-            <AgentsPage />
-          </ConfirmProvider>
+          <AgentsPage />
         </CapabilityProvider>
       </NextIntlClientProvider>
     </MockedProvider>,
@@ -89,9 +86,11 @@ describe("the agents list", () => {
     renderPage();
 
     for (const agent of agents) {
-      const link = screen.getByRole("link", { name: agent.name });
-      expect(link.getAttribute("href")).toBe(`/agents/${agent.agentId}`);
-      expect(link.closest("tr")?.textContent).toContain(agent.agentId);
+      const link = screen
+        .getAllByRole("link")
+        .find((l) => l.getAttribute("href") === `/agents/${agent.agentId}`);
+      expect(link?.textContent).toContain(agent.name);
+      expect(link?.closest("tr")?.textContent).toContain(agent.agentId);
     }
   });
 });

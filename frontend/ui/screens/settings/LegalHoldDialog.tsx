@@ -9,13 +9,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
   Input,
+  Select,
+  type SelectOption,
+  Switch,
 } from "@calliopelabs/ui";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
-import { FormField, Select, type SelectOption } from "./components/FormField";
-import { SwitchField } from "../../shared/SwitchField";
-import { RETENTION_ENTITY_TYPES, type LegalHoldInput } from "./model";
+import { type LegalHoldInput, useSettingsLabels } from "./model";
 
 export interface LegalHoldDialogProps {
   open: boolean;
@@ -44,6 +47,8 @@ function LegalHoldBody({
   holdTypes,
   onCreate,
 }: LegalHoldDialogProps) {
+  const t = useTranslations("settings.legalHoldDialog");
+  const { RETENTION_ENTITY_TYPES } = useSettingsLabels();
   const [values, setValues] = React.useState<LegalHoldInput>(() => ({
     ...EMPTY,
     holdType: holdTypes[0]?.value ?? EMPTY.holdType,
@@ -54,18 +59,16 @@ function LegalHoldBody({
     key: K,
     value: LegalHoldInput[K],
   ) => setValues({ ...values, [key]: value });
-  const nameError = values.name.trim()
-    ? null
-    : "Name the hold, usually after the matter.";
+  const nameError = values.name.trim() ? null : t("nameTheHoldUsuallyAfter");
   const scopeError =
     !values.appliesToAll && values.entityTypes.length === 0
-      ? "Pick the data the hold covers."
+      ? t("pickTheDataTheHold")
       : null;
   const dateError =
     values.effectiveDate &&
     values.expirationDate &&
     values.expirationDate < values.effectiveDate
-      ? "The hold cannot end before it starts."
+      ? t("theHoldCannotEndBefore")
       : null;
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -84,7 +87,7 @@ function LegalHoldBody({
               setError(
                 failure instanceof Error
                   ? failure.message
-                  : "The hold was not created.",
+                  : t("theHoldWasNotCreated"),
               );
             } finally {
               setPending(false);
@@ -92,89 +95,74 @@ function LegalHoldBody({
           }}
         >
           <DialogHeader>
-            <DialogTitle>New legal hold</DialogTitle>
-            <DialogDescription>
-              Covered data is kept past every retention policy until the hold is
-              released.
-            </DialogDescription>
+            <DialogTitle>{t("newLegalHold")}</DialogTitle>
+            <DialogDescription>{t("coveredDataIsKeptPast")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Name"
+            <Field
+              label={t("name")}
               error={values.name ? null : nameError}
               className="sm:col-span-2"
             >
-              {(control) => (
-                <Input
-                  {...control}
-                  value={values.name}
-                  onChange={(e) => set("name", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="Type">
-              {(control) => (
-                <Select
-                  {...control}
-                  options={holdTypes}
-                  value={values.holdType}
-                  onChange={(e) => set("holdType", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="Reference">
-              {(control) => (
-                <Input
-                  {...control}
-                  placeholder="Case or matter number"
-                  value={values.referenceNumber}
-                  onChange={(e) => set("referenceNumber", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="Effective from" hint="Empty: from now.">
-              {(control) => (
-                <Input
-                  {...control}
-                  type="date"
-                  value={values.effectiveDate}
-                  onChange={(e) => set("effectiveDate", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField
-              label="Ends on"
-              hint="Empty: until released."
+              <Input
+                value={values.name}
+                onChange={(e) => set("name", e.target.value)}
+              />
+            </Field>
+            <Field label={t("type")}>
+              <Select
+                options={holdTypes}
+                value={values.holdType}
+                onValueChange={(holdType) => set("holdType", holdType)}
+                className="w-full"
+              />
+            </Field>
+            <Field label={t("reference")}>
+              <Input
+                placeholder={t("caseOrMatterNumber")}
+                value={values.referenceNumber}
+                onChange={(e) => set("referenceNumber", e.target.value)}
+              />
+            </Field>
+            <Field label={t("effectiveFrom")} hint={t("emptyFromNow")}>
+              <Input
+                type="date"
+                value={values.effectiveDate}
+                onChange={(e) => set("effectiveDate", e.target.value)}
+              />
+            </Field>
+            <Field
+              label={t("endsOn")}
+              hint={t("emptyUntilReleased")}
               error={dateError}
             >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="date"
-                  value={values.expirationDate}
-                  onChange={(e) => set("expirationDate", e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="Custodian email" className="sm:col-span-2">
-              {(control) => (
-                <Input
-                  {...control}
-                  type="email"
-                  value={values.custodianEmail}
-                  onChange={(e) => set("custodianEmail", e.target.value)}
-                />
-              )}
-            </FormField>
+              <Input
+                type="date"
+                value={values.expirationDate}
+                onChange={(e) => set("expirationDate", e.target.value)}
+              />
+            </Field>
+            <Field label={t("custodianEmail")} className="sm:col-span-2">
+              <Input
+                type="email"
+                value={values.custodianEmail}
+                onChange={(e) => set("custodianEmail", e.target.value)}
+              />
+            </Field>
           </div>
-          <SwitchField
-            label="All data"
-            description="Hold every kind of data for this organization. Turn off to pick the kinds."
-            checked={values.appliesToAll}
-            onCheckedChange={(appliesToAll) =>
-              set("appliesToAll", appliesToAll)
-            }
-          />
+          <Field
+            label={t("allData")}
+            hint={t("holdEveryKindOfData")}
+            orientation="horizontal"
+            className="py-2"
+          >
+            <Switch
+              checked={values.appliesToAll}
+              onCheckedChange={(appliesToAll) =>
+                set("appliesToAll", appliesToAll)
+              }
+            />
+          </Field>
           {!values.appliesToAll && (
             <fieldset className="grid gap-2 sm:grid-cols-2">
               <legend className="mb-1 text-sm font-medium">Data held</legend>
@@ -222,7 +210,7 @@ function LegalHoldBody({
               disabled={pending}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t("cancel")}
             </Button>
             <Button
               type="submit"
@@ -230,7 +218,7 @@ function LegalHoldBody({
                 pending || Boolean(nameError || dateError || scopeError)
               }
             >
-              {pending ? "Creating" : "Create hold"}
+              {pending ? t("creating") : t("createHold")}
             </Button>
           </DialogFooter>
         </form>

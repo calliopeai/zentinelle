@@ -355,6 +355,20 @@ def fetch_live_models(provider: str, tenant_id: str) -> Optional[list]:
     return models
 
 
+def newest_anthropic_model(tenant_id: str, tier: str = 'sonnet') -> Optional[str]:
+    """Newest Claude model Anthropic serves in a tier (haiku, sonnet, opus).
+
+    Defaults name a tier, never a model id, so a model retirement needs no
+    code change. Returns None when the live list is unavailable.
+    """
+    prefix = f'claude-{tier}-'
+    for model in fetch_live_models('anthropic', tenant_id) or []:
+        # fetch_live_models sorts newest first.
+        if model.get('value', '').startswith(prefix):
+            return model['value']
+    return None
+
+
 def _persist_to_registry(provider_slug: str, models: list) -> None:
     """Upsert discovered models into the AIModel registry."""
     from datetime import datetime

@@ -456,7 +456,10 @@ class ContentScanner:
 
     SECRET_PATTERNS = {
         'aws_access_key': (r'AKIA[0-9A-Z]{16}', 'AWS Access Key'),
-        'aws_secret_key': (r'[A-Za-z0-9/+=]{40}', 'AWS Secret Key'),
+        'aws_secret_key': (
+            r'(?:aws[_-]?secret[_-]?(?:access[_-]?)?key|secret[_-]?access[_-]?key)["\']?\s*[:=]\s*["\']?[A-Za-z0-9/+=]{40}["\']?',
+            'AWS Secret Key',
+        ),
         'github_token': (r'gh[pousr]_[A-Za-z0-9_]{36,}', 'GitHub Token'),
         'github_pat': (r'github_pat_[A-Za-z0-9_]{22,}', 'GitHub PAT'),
         'slack_token': (r'xox[baprs]-[0-9a-zA-Z]{10,}', 'Slack Token'),

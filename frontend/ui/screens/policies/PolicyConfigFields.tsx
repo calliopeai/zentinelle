@@ -1,8 +1,7 @@
-import { Checkbox, Input } from "@calliopelabs/ui";
+import { Checkbox, Field, Input, Textarea } from "@calliopelabs/ui";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
-import { Field } from "../../shared/Field";
-import { Textarea } from "../../shared/Textarea";
 import {
   configFieldsOf,
   fromFieldText,
@@ -59,6 +58,9 @@ export function PolicyConfigFields({
   errors = {},
   disabled,
 }: PolicyConfigFieldsProps) {
+  const t = useTranslations("policies.policyConfigFields");
+  const tField = (key?: "wholeNumber" | "number") =>
+    key ? t(`fieldErrors.${key}`) : undefined;
   const fields = configFieldsOf(schema);
   const [text, setText] = React.useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -68,7 +70,7 @@ export function PolicyConfigFields({
   if (fields.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        This policy type takes no configuration.
+        {t("thisPolicyTypeTakesNo")}
       </p>
     );
   }
@@ -95,39 +97,35 @@ export function PolicyConfigFields({
           <Field
             key={field.key}
             label={field.label}
-            hint={field.kind === "list" ? "One per line." : undefined}
+            hint={field.kind === "list" ? t("onePerLine") : undefined}
             error={
               errors[field.key] ??
-              fromFieldText(text[field.key] ?? "", field.kind).error
+              tField(fromFieldText(text[field.key] ?? "", field.kind).error)
             }
             className={field.kind === "list" ? "sm:col-span-2" : undefined}
           >
-            {(c) =>
-              field.kind === "list" ? (
-                <Textarea
-                  {...c}
-                  mono
-                  rows={4}
-                  disabled={disabled}
-                  value={text[field.key] ?? ""}
-                  onChange={(e) => set(field, e.target.value)}
-                />
-              ) : (
-                <Input
-                  {...c}
-                  inputMode={
-                    field.kind === "int"
-                      ? "numeric"
-                      : field.kind === "float"
-                        ? "decimal"
-                        : undefined
-                  }
-                  disabled={disabled}
-                  value={text[field.key] ?? ""}
-                  onChange={(e) => set(field, e.target.value)}
-                />
-              )
-            }
+            {field.kind === "list" ? (
+              <Textarea
+                className="min-h-24 py-2 font-mono text-xs md:text-xs"
+                rows={4}
+                disabled={disabled}
+                value={text[field.key] ?? ""}
+                onChange={(e) => set(field, e.target.value)}
+              />
+            ) : (
+              <Input
+                inputMode={
+                  field.kind === "int"
+                    ? "numeric"
+                    : field.kind === "float"
+                      ? "decimal"
+                      : undefined
+                }
+                disabled={disabled}
+                value={text[field.key] ?? ""}
+                onChange={(e) => set(field, e.target.value)}
+              />
+            )}
           </Field>
         ),
       )}

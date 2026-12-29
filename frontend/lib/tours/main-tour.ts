@@ -57,13 +57,13 @@ export const MAIN_TOUR: TourStep[] = [
   },
   {
     route: "/policies",
-    element: "[data-tour='policies-heatmap']",
+    element: "[data-tour='policies-table']",
     popover: {
-      title: "Policy coverage at a glance",
+      title: "Every policy, by type and scope",
       description:
-        "24 policy types × 5 inheritance scopes (Org → Team → Deployment → " +
-        "Endpoint → User). Green cells = enforced, amber = audit-only, dashed " +
-        "= no policy. Hover any cell to see what's defined.",
+        "Policies inherit from the organization down to a single user. " +
+        "Filter by type or scope, and open Analyze coverage from the menu " +
+        "to see which types nothing enforces yet.",
       side: "top",
     },
   },
@@ -117,11 +117,12 @@ export const MAIN_TOUR: TourStep[] = [
   },
   {
     route: "/agents",
-    element: "[data-tour='ai-assistant-bubble']",
+    // The assistant's launcher (CalliopeAgent's bubble).
+    element: "[data-slot='agent-launcher']",
     popover: {
       title: "Ask the GRC assistant",
       description:
-        "The blue sparkle in the corner — that's an LLM with 22 tools " +
+        "The sparkle in the corner is an LLM with 22 tools " +
         "wired into your real data. 'What policies are missing?' 'Create a " +
         "rate-limit policy of 60/min.' 'Acknowledge incident X.' Try it.",
       side: "left",

@@ -6,11 +6,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
+  Input,
+  Select,
+  Textarea,
 } from "@calliopelabs/ui";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { SelectField, TextField, TextareaField } from "../../shared/FormField";
-import { GROUP_COLORS, GROUP_TIERS } from "./format";
+import { useAgentLabels } from "./format";
 
 export interface GroupFormValues {
   name: string;
@@ -41,6 +45,9 @@ function GroupFormDialogContent({
   initial,
   onSubmit,
 }: Omit<GroupFormDialogProps, "open">) {
+  const t = useTranslations("agents.groups.form");
+  const c = useTranslations("common");
+  const labels = useAgentLabels();
   const [form, setForm] = React.useState<GroupFormValues>(initial ?? BLANK);
   const [nameError, setNameError] = React.useState("");
   const [failure, setFailure] = React.useState("");
@@ -49,7 +56,7 @@ function GroupFormDialogContent({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (form.name.trim().length < 2) {
-      setNameError("A name needs at least 2 characters.");
+      setNameError(t("nameError"));
       return;
     }
     setNameError("");
@@ -64,19 +71,16 @@ function GroupFormDialogContent({
       onOpenChange(false);
     } catch (error) {
       setFailure(
-        error instanceof Error && error.message
-          ? error.message
-          : "The group was not saved.",
+        error instanceof Error && error.message ? error.message : t("failed"),
       );
     } finally {
       setPending(false);
     }
   }
 
-  const tier = GROUP_TIERS.find((t) => t.value === form.tier);
   return (
     <DialogContent
-      className="max-w-md"
+      className="max-w-md sm:max-w-md"
       hideCloseButton={pending}
       onEscapeKeyDown={(e) => pending && e.preventDefault()}
       onInteractOutside={(e) => pending && e.preventDefault()}
@@ -88,41 +92,46 @@ function GroupFormDialogContent({
       >
         <DialogHeader>
           <DialogTitle className="[overflow-wrap:anywhere]">
-            {initial ? `Edit ${initial.name}` : "New group"}
+            {initial ? t("editTitle", { name: initial.name }) : t("newTitle")}
           </DialogTitle>
-          <DialogDescription>
-            Agents in a group take its tier&apos;s enforcement defaults.
-          </DialogDescription>
+          <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
-        <TextField
-          label="Name"
+        <Field label={t("name")} required error={nameError}>
+          <Input
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            maxLength={255}
+            autoComplete="off"
+          />
+        </Field>
+        <Field label={t("groupDescription")}>
+          <Textarea
+            className="min-h-20"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            rows={2}
+          />
+        </Field>
+        <Field
+          label={t("tier")}
           required
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          error={nameError}
-          maxLength={255}
-          autoComplete="off"
-        />
-        <TextareaField
-          label="Description"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          rows={2}
-        />
-        <SelectField
-          label="Tier"
-          required
-          value={form.tier}
-          onChange={(e) => setForm({ ...form, tier: e.target.value })}
-          options={GROUP_TIERS}
-          hint={tier?.description}
-        />
-        <SelectField
-          label="Colour"
-          value={form.color}
-          onChange={(e) => setForm({ ...form, color: e.target.value })}
-          options={GROUP_COLORS}
-        />
+          hint={labels.tierDescription(form.tier)}
+        >
+          <Select
+            className="w-full"
+            value={form.tier}
+            onValueChange={(tier) => setForm({ ...form, tier })}
+            options={labels.tierOptions}
+          />
+        </Field>
+        <Field label={t("color")}>
+          <Select
+            className="w-full"
+            value={form.color}
+            onValueChange={(color) => setForm({ ...form, color })}
+            options={labels.colorOptions}
+          />
+        </Field>
         {failure && (
           <p
             role="alert"
@@ -138,10 +147,14 @@ function GroupFormDialogContent({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            Cancel
+            {c("cancel")}
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving" : initial ? "Save changes" : "Create group"}
+            {pending
+              ? c("saving")
+              : initial
+                ? c("saveChanges")
+                : t("submitCreate")}
           </Button>
         </DialogFooter>
       </form>

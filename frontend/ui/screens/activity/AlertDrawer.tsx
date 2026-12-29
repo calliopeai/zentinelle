@@ -1,5 +1,6 @@
 import {
   Button,
+  DefinitionList,
   Drawer,
   DrawerContent,
   DrawerDescription,
@@ -8,10 +9,10 @@ import {
   DrawerTitle,
   StatusBadge,
 } from "@calliopelabs/ui";
+import { useTranslations } from "next-intl";
 
 import type { ComplianceAlertData } from "@/graphql/alerts/types";
 
-import { DefinitionList } from "./components/DefinitionList";
 import { formatDateTime, humanize } from "../../shared/format";
 import { ALERT_STATUS_TONE, SEVERITY_TONE, toneOf } from "./tones";
 
@@ -40,7 +41,12 @@ export function AlertDrawer({
   onResolve,
   onDismiss,
 }: AlertDrawerProps) {
+  const t = useTranslations("activity.alerts");
   const active = alert ? isAlertActive(alert.status) : false;
+  const by = (at: string, name: string | null | undefined) =>
+    name
+      ? t("drawer.by", { time: formatDateTime(at), name })
+      : formatDateTime(at);
   return (
     <Drawer open={alert !== null} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent className="sm:max-w-lg">
@@ -57,7 +63,7 @@ export function AlertDrawer({
               </div>
               <DrawerTitle className="break-words">{alert.title}</DrawerTitle>
               <DrawerDescription className="break-words">
-                {alert.description || "No description."}
+                {alert.description || t("drawer.noDescription")}
               </DrawerDescription>
             </DrawerHeader>
             <div className="px-4">
@@ -65,50 +71,70 @@ export function AlertDrawer({
                 columns={1}
                 items={[
                   {
-                    term: "Type",
-                    value: alert.alertTypeDisplay ?? humanize(alert.alertType),
-                  },
-                  { term: "Agent", value: alert.endpointName },
-                  { term: "User", value: alert.userIdentifier, mono: true },
-                  { term: "Violations", value: alert.violationCount },
-                  {
-                    term: "First violation",
-                    value: formatDateTime(alert.firstViolationAt),
+                    term: t("drawer.type"),
+                    description:
+                      (alert.alertTypeDisplay ?? humanize(alert.alertType)) ||
+                      null,
                   },
                   {
-                    term: "Last violation",
-                    value: formatDateTime(alert.lastViolationAt),
+                    term: t("drawer.agent"),
+                    description: alert.endpointName || null,
                   },
                   {
-                    term: "Acknowledged",
-                    value: alert.acknowledgedAt
-                      ? `${formatDateTime(alert.acknowledgedAt)}${alert.acknowledgedByUsername ? ` by ${alert.acknowledgedByUsername}` : ""}`
+                    term: t("drawer.user"),
+                    description: alert.userIdentifier ? (
+                      <span className="font-mono text-xs">
+                        {alert.userIdentifier}
+                      </span>
+                    ) : null,
+                  },
+                  {
+                    term: t("drawer.violations"),
+                    description: alert.violationCount,
+                  },
+                  {
+                    term: t("drawer.first"),
+                    description: formatDateTime(alert.firstViolationAt),
+                  },
+                  {
+                    term: t("drawer.last"),
+                    description: formatDateTime(alert.lastViolationAt),
+                  },
+                  {
+                    term: t("drawer.acknowledged"),
+                    description: alert.acknowledgedAt
+                      ? by(alert.acknowledgedAt, alert.acknowledgedByUsername)
                       : null,
                   },
                   {
-                    term: "Resolved",
-                    value: alert.resolvedAt
-                      ? `${formatDateTime(alert.resolvedAt)}${alert.resolvedByUsername ? ` by ${alert.resolvedByUsername}` : ""}`
+                    term: t("drawer.resolved"),
+                    description: alert.resolvedAt
+                      ? by(alert.resolvedAt, alert.resolvedByUsername)
                       : null,
                   },
-                  { term: "Resolution notes", value: alert.resolutionNotes },
+                  {
+                    term: t("drawer.notes"),
+                    description: alert.resolutionNotes || null,
+                  },
                 ]}
               />
             </div>
             {canMutate && active && (
               <DrawerFooter className="flex-row flex-wrap justify-end gap-2">
                 <Button variant="ghost" onClick={() => onDismiss?.(alert)}>
-                  Dismiss
+                  {t("dismiss")}
                 </Button>
                 {alert.status === "open" && (
                   <Button
                     variant="outline"
                     onClick={() => onAcknowledge?.(alert)}
                   >
-                    Acknowledge
+                    {t("acknowledge")}
                   </Button>
                 )}
-                <Button onClick={() => onResolve?.(alert)}>Resolve</Button>
+                <Button onClick={() => onResolve?.(alert)}>
+                  {t("resolve")}
+                </Button>
               </DrawerFooter>
             )}
           </>

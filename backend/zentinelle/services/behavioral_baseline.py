@@ -100,15 +100,13 @@ def recompute_baseline(
     events = list(
         Event.objects.filter(
             tenant_id=tenant_id,
-            agent_id=agent_id,
-            created_at__gte=since,
+            endpoint__agent_id=agent_id,
+            occurred_at__gte=since,
         ).values(
-            'created_at',
+            'occurred_at',
             'event_type',
-            'metadata',
-            'tokens_used',
-            'cost_usd',
-        ).order_by('created_at')
+            'payload',
+        ).order_by('occurred_at')
     )
 
     if len(events) < MIN_SAMPLES_DEFAULT:
@@ -118,26 +116,36 @@ def recompute_baseline(
         )
         return None
 
-    # Collect per-call token usage
-    token_usages = [
-        e['tokens_used'] for e in events
-        if e.get('tokens_used') is not None
-    ]
+    # Collect per-call token usage from event payload
+    token_usages = []
+    for e in events:
+        payload = e.get('payload') or {}
+        if isinstance(payload, dict):
+            tok = payload.get('total_tokens') or payload.get('tokens_used')
+            if isinstance(tok, (int, float)) and not isinstance(tok, bool):
+                token_usages.append(int(tok))
 
     # Collect tool call counts per session
     from collections import defaultdict
     session_tool_counts: Dict[str, int] = defaultdict(int)
     for e in events:
-        meta = e.get('metadata') or {}
-        session_id = meta.get('session_id', 'unknown')
-        if e.get('event_type', '').startswith('tool.'):
+        meta = e.get('payload') or {}
+        if not isinstance(meta, dict):
+            meta = {}
+        ctx = meta.get('context') if isinstance(meta.get('context'), dict) else {}
+        session_id = meta.get('session_id') or ctx.get('session_id') or 'unknown'
+        if e.get('event_type', '').startswith(('tool.', 'tool_call', 'tool:')):
             session_tool_counts[session_id] += 1
 
     # Collect unique domains per calendar day
     from datetime import date
     day_domains: Dict[date, set] = defaultdict(set)
     for e in events:
-        meta = e.get('metadata') or {}
+        meta = e.get('payload') or {}
+        if not isinstance(meta, dict):
+            meta = {}
+        e['created_at'] = e.get('occurred_at')
+        e['metadata'] = meta
         domain = meta.get('domain') or meta.get('url_domain')
         if domain:
             day = e['created_at'].date()

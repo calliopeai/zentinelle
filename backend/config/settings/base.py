@@ -158,10 +158,11 @@ else:
 # reuse, so the fleet holds (tasks x workers x three aliases) connections and
 # the pooler bounds what reaches the database. DB_DISABLE_SERVER_SIDE_CURSORS
 # keeps .iterator() from declaring cursors, which pin a session in RDS Proxy
-# and break PgBouncer transaction pooling. Each alias picks its schema with the
-# libpq `options` startup parameter below, so a pooler must honour that: check
-# one with the schema query in docs/scale-out.md before pointing DATABASE_URL
-# at it.
+# and break PgBouncer transaction pooling. Each alias picks its schema with a
+# SET search_path on every new connection (SEARCH_PATH below, applied by
+# zentinelle.db_search_path), not the libpq `options` startup parameter, which
+# PgBouncer 1.26 mis-routes on Postgres 17 and earlier (#484). Check a pooler
+# with the schema query in docs/scale-out.md before pointing DATABASE_URL at it.
 _db_config["CONN_MAX_AGE"] = int(os.environ.get("DB_CONN_MAX_AGE", "0"))
 _db_config["CONN_HEALTH_CHECKS"] = _db_config["CONN_MAX_AGE"] != 0
 _db_config["DISABLE_SERVER_SIDE_CURSORS"] = (
@@ -171,15 +172,15 @@ _db_config["DISABLE_SERVER_SIDE_CURSORS"] = (
 DATABASES = {
     "default": {
         **_db_config,
-        "OPTIONS": {"options": "-c search_path=public"},
+        "SEARCH_PATH": "public",
     },
     "zentinelle": {
         **_db_config,
-        "OPTIONS": {"options": "-c search_path=zentinelle"},
+        "SEARCH_PATH": "zentinelle",
     },
     "analytics": {
         **_db_config,
-        "OPTIONS": {"options": "-c search_path=zentinelle_analytics,zentinelle"},
+        "SEARCH_PATH": "zentinelle_analytics,zentinelle",
     },
 }
 
@@ -272,6 +273,15 @@ CORS_ALLOW_CREDENTIALS = True
 TEMPORAL_ADDRESS = os.environ.get("TEMPORAL_ADDRESS", "localhost:7233")
 TEMPORAL_NAMESPACE = os.environ.get("TEMPORAL_NAMESPACE", "zentinelle")
 TEMPORAL_TASK_QUEUE = os.environ.get("TEMPORAL_TASK_QUEUE", "zentinelle")
+# TLS to the Temporal frontend, for a server that requires client certificates:
+# a CA to check the server against, a client certificate and key (a pair: set
+# both or neither), each as PEM text or the path of a PEM file, and the name on
+# the server's certificate when the address does not carry it. All unset, the
+# client connects in plaintext.
+TEMPORAL_TLS_CA = os.environ.get("TEMPORAL_TLS_CA", "")
+TEMPORAL_TLS_CERT = os.environ.get("TEMPORAL_TLS_CERT", "")
+TEMPORAL_TLS_KEY = os.environ.get("TEMPORAL_TLS_KEY", "")
+TEMPORAL_TLS_SERVER_NAME = os.environ.get("TEMPORAL_TLS_SERVER_NAME", "")
 
 # On SIGTERM the worker stops polling and its running activities get this long
 # to finish before they are cut (a task with retries then runs again on another
@@ -379,6 +389,10 @@ TEMPORAL_SCHEDULES = {
 # =============================================================================
 
 ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY", "")
+
+# This server's release, from the image build (VERSION build arg); empty in a
+# build that did not set one. Reported to Astrolift's health card.
+ZENTINELLE_VERSION = os.environ.get("ZENTINELLE_VERSION", "")
 
 # The longest an agent key that an Astrolift install mints for one of its
 # tasks or boxes keeps working after its mint, however often it is renewed

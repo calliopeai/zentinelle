@@ -2,6 +2,8 @@ import { EmptyState, PageFrame } from "@calliopelabs/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 
+import { UNBUILT_ROUTES, interimTabs } from "../product";
+import { CATALOG_LOCALES } from "../storybook/session";
 import { ShellStory } from "../storybook/ShellStory";
 import { ZentinelleShell } from "./ZentinelleShell";
 
@@ -88,7 +90,11 @@ export const AssistantHidden: Story = {
 /** The user menu opens the language dialog; personal settings live here, not in Settings. */
 export const LanguageFromUserMenu: Story = {
   render: () => (
-    <ShellStory path="/dashboard" defaultAssistantHidden>
+    <ShellStory
+      path="/dashboard"
+      defaultAssistantHidden
+      locales={CATALOG_LOCALES}
+    >
       <PageFrame title="Overview">
         <EmptyState title="The Overview screen renders here" />
       </PageFrame>
@@ -133,6 +139,35 @@ export const Translated: Story = {
       </PageFrame>
     </ShellStory>
   ),
+};
+
+/** As the console mounts it today: every row has its screen, and no interim tab row is left. */
+export const Console: Story = {
+  render: () => (
+    <ShellStory
+      path="/settings/retention/legal-holds"
+      defaultAssistantHidden
+      hiddenRoutes={UNBUILT_ROUTES}
+      tabs={interimTabs("/settings/retention/legal-holds", [
+        "view",
+        "mutate",
+        "admin",
+      ])}
+    >
+      <PageFrame title="Legal holds">
+        <EmptyState title="The page renders here" />
+      </PageFrame>
+    </ShellStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("link", { name: "Assistant" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("navigation", { name: "Pages" }),
+    ).not.toBeInTheDocument();
+  },
 };
 
 export const Mobile: Story = {

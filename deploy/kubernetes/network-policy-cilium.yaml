@@ -112,6 +112,8 @@ spec:
         - matchName: "api.openai.com"
         - matchName: "api.anthropic.com"
         - matchPattern: "*.googleapis.com"
+        - matchPattern: "bedrock-runtime.*.amazonaws.com"
+        - matchName: "openrouter.ai"
       toPorts:
         - ports:
             - port: "443"

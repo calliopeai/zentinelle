@@ -1,20 +1,26 @@
 import {
   Button,
   Checkbox,
+  DefinitionList,
   EmptyState,
   ErrorState,
+  Field,
   Input,
   LoadingState,
   PageFrame,
+  Panel,
   Section,
+  Select,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  Textarea,
   useUI,
 } from "@calliopelabs/ui";
 import { LockIcon } from "lucide-react";
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
 import type {
   CreatePolicyInput,
@@ -22,19 +28,9 @@ import type {
   PolicyOptions,
 } from "@/graphql/policies/types";
 
-import { Card } from "./components/Card";
-import { DefinitionList } from "./components/DefinitionList";
-import { Field } from "../../shared/Field";
-import { Select } from "../../shared/Select";
-import { Textarea } from "../../shared/Textarea";
 import { accessOf } from "./access";
 import { areaCrumb } from "./frame";
-import {
-  ACTION_OPTIONS,
-  BLOCK_LEVEL_OPTIONS,
-  scopeLabel,
-  typeLabel,
-} from "./labels";
+import { usePolicyLabels } from "./labels";
 import { PolicyConfigFields } from "./PolicyConfigFields";
 
 export type PolicySource = "blank" | "document";
@@ -101,6 +97,9 @@ export function PolicyEditorScreen({
   onSubmit,
   cancelHref,
 }: PolicyEditorScreenProps) {
+  const t = useTranslations("policies.policyEditorScreen");
+  const { ACTION_OPTIONS, BLOCK_LEVEL_OPTIONS, scopeLabel, typeLabel } =
+    usePolicyLabels();
   const { Link } = useUI();
   const { canEdit } = accessOf(capabilities);
   const editing = Boolean(policy);
@@ -115,7 +114,7 @@ export function PolicyEditorScreen({
   const [docNote, setDocNote] = React.useState<string | null>(null);
   const [formKey, setFormKey] = React.useState(0);
 
-  const title = editing ? `Edit ${policy?.name}` : "New policy";
+  const title = editing ? `Edit ${policy?.name}` : t("newPolicy");
   const crumbs = [
     areaCrumb(capabilities, "policies", "/policies"),
     ...(editing && policy
@@ -133,10 +132,10 @@ export function PolicyEditorScreen({
       <PageFrame crumbs={crumbs} title={title}>
         <EmptyState
           icon={<LockIcon />}
-          title="Your role can read policies but not change them"
-          description="An operator or administrator creates and edits policies. Ask one, or use Simulate to try a change without saving it."
+          title={t("yourRoleCanReadPolicies")}
+          description={t("anOperatorOrAdministratorCreates")}
           actionHref={cancelHref}
-          actionLabel="Back to policies"
+          actionLabel={t("backToPolicies")}
         />
       </PageFrame>
     );
@@ -145,7 +144,7 @@ export function PolicyEditorScreen({
     return (
       <PageFrame crumbs={crumbs} title={title}>
         <ErrorState
-          title="Could not load the policy types"
+          title={t("couldNotLoadThePolicy")}
           error={optionsError}
           onRetry={onRetry}
         />
@@ -155,7 +154,7 @@ export function PolicyEditorScreen({
   if (optionsLoading || !options) {
     return (
       <PageFrame crumbs={crumbs} title={title}>
-        <LoadingState label="Loading the policy types" variant="page" />
+        <LoadingState label={t("loadingThePolicyTypes")} variant="page" />
       </PageFrame>
     );
   }
@@ -172,13 +171,12 @@ export function PolicyEditorScreen({
     event.preventDefault();
     const next: Record<string, string> = {};
     if (!form.name.trim()) next.name = "A name is required.";
-    if (!policyType) next.policyType = "Choose a policy type.";
+    if (!policyType) next.policyType = t("choosePolicyType");
     if (form.scopeType === "endpoint" && !form.scopeEndpointId && !editing)
-      next.scopeEndpointId = "Choose the agent this policy applies to.";
+      next.scopeEndpointId = t("chooseAgent");
     if (form.action === "steer" && !form.steerMessage?.trim())
       next.steerMessage = "A steer needs the message it sends the agent.";
-    if (!Number.isInteger(form.priority))
-      next.priority = "Enter a whole number.";
+    if (!Number.isInteger(form.priority)) next.priority = t("wholeNumber");
     setErrors(next);
     if (Object.keys(next).length) return;
     setFailure(null);
@@ -198,9 +196,7 @@ export function PolicyEditorScreen({
     try {
       const result = await onDraftFromDocument(doc);
       if (!result) {
-        setDocNote(
-          "Nothing in the document reads as a policy. Edit it, or start blank.",
-        );
+        setDocNote(t("nothingInTheDocumentReads"));
         return;
       }
       setForm((f) => ({ ...f, ...result }));
@@ -235,15 +231,15 @@ export function PolicyEditorScreen({
           {failure}
         </p>
       )}
-      <Section title="What it is">
+      <Section title={t("whatItIs")}>
         <div className="grid gap-4 sm:grid-cols-2">
           {editing ? (
             <DefinitionList
               className="sm:col-span-2"
               items={[
-                { term: "Type", description: typeLabel(policyType) },
+                { term: t("type"), description: typeLabel(policyType) },
                 {
-                  term: "Scope",
+                  term: t("scope"),
                   description: `${scopeLabel(form.scopeType ?? "")}${policy?.scopeName ? `: ${policy.scopeName}` : ""}`,
                 },
               ]}
@@ -251,170 +247,153 @@ export function PolicyEditorScreen({
           ) : (
             <>
               <Field
-                label="Type"
+                label={t("type")}
                 hint={typeOption?.description ?? undefined}
                 error={errors.policyType}
               >
-                {(c) => (
-                  <Select
-                    {...c}
-                    options={[...options.policyTypes]
-                      .filter((t) => t.value)
-                      .sort(
-                        (a, b) =>
-                          (a.category ?? "").localeCompare(b.category ?? "") ||
-                          (a.label ?? "").localeCompare(b.label ?? ""),
-                      )
-                      .map((t) => ({
-                        value: t.value!,
-                        label: `${t.category ? `${t.category}: ` : ""}${typeLabel(t.value!)}`,
-                      }))}
-                    value={policyType}
-                    onValueChange={(v) =>
-                      setForm((f) => ({ ...f, policyType: v, config: {} }))
-                    }
-                  />
-                )}
+                <Select
+                  className="w-full"
+                  options={[...options.policyTypes]
+                    .filter((t) => t.value)
+                    .sort(
+                      (a, b) =>
+                        (a.category ?? "").localeCompare(b.category ?? "") ||
+                        (a.label ?? "").localeCompare(b.label ?? ""),
+                    )
+                    .map((t) => ({
+                      value: t.value!,
+                      label: `${t.category ? `${t.category}: ` : ""}${typeLabel(t.value!)}`,
+                    }))}
+                  value={policyType}
+                  onValueChange={(v) =>
+                    setForm((f) => ({ ...f, policyType: v, config: {} }))
+                  }
+                />
               </Field>
-              <Field label="Applies to">
-                {(c) => (
-                  <Select
-                    {...c}
-                    options={options.scopeTypes
-                      .filter((s) => s.value)
-                      .map((s) => ({
-                        value: s.value!,
-                        label: scopeLabel(s.value!),
-                      }))}
-                    value={form.scopeType ?? "organization"}
-                    onValueChange={(v) => set("scopeType", v)}
-                  />
-                )}
+              <Field label={t("appliesTo")}>
+                <Select
+                  className="w-full"
+                  options={options.scopeTypes
+                    .filter((s) => s.value)
+                    .map((s) => ({
+                      value: s.value!,
+                      label: scopeLabel(s.value!),
+                    }))}
+                  value={form.scopeType ?? "organization"}
+                  onValueChange={(v) => set("scopeType", v)}
+                />
               </Field>
               {form.scopeType === "endpoint" && (
-                <Field label="Agent" error={errors.scopeEndpointId}>
-                  {(c) => (
-                    <Select
-                      {...c}
-                      options={[
-                        { value: "", label: "Choose an agent" },
-                        ...agents.map((a) => ({ value: a.id, label: a.name })),
-                      ]}
-                      value={form.scopeEndpointId ?? ""}
-                      onValueChange={(v) => set("scopeEndpointId", v || null)}
-                    />
-                  )}
+                <Field label={t("agent")} error={errors.scopeEndpointId}>
+                  <Select
+                    className="w-full"
+                    placeholder={t("chooseAnAgent")}
+                    options={agents.map((a) => ({
+                      value: a.id,
+                      label: a.name,
+                    }))}
+                    value={form.scopeEndpointId ?? ""}
+                    onValueChange={(v) => set("scopeEndpointId", v || null)}
+                  />
                 </Field>
               )}
             </>
           )}
-          <Field label="Name" error={errors.name} className="sm:col-span-2">
-            {(c) => (
-              <Input
-                {...c}
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-              />
-            )}
-          </Field>
           <Field
-            label="Description"
-            hint="Why the policy exists; reviewers read this."
+            label={t("name")}
+            error={errors.name}
             className="sm:col-span-2"
           >
-            {(c) => (
-              <Textarea
-                {...c}
-                rows={2}
-                value={form.description ?? ""}
-                onChange={(e) => set("description", e.target.value)}
-              />
-            )}
+            <Input
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+            />
+          </Field>
+          <Field
+            label={t("description")}
+            hint={t("whyThePolicyExistsReviewers")}
+            className="sm:col-span-2"
+          >
+            <Textarea
+              className="min-h-24 py-2"
+              rows={2}
+              value={form.description ?? ""}
+              onChange={(e) => set("description", e.target.value)}
+            />
           </Field>
         </div>
       </Section>
       <Section
-        title="Configuration"
+        title={t("configuration")}
         description={typeOption ? typeLabel(policyType) : undefined}
       >
-        <Card>
+        <Panel>
           <PolicyConfigFields
             key={policyType}
             schema={typeOption?.configSchema}
             value={(form.config as Record<string, unknown>) ?? {}}
             onChange={(v) => set("config", v)}
           />
-        </Card>
+        </Panel>
       </Section>
-      <Section title="When it matches">
+      <Section title={t("whenItMatches")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mode" hint={enforcementHint ?? undefined}>
-            {(c) => (
-              <Select
-                {...c}
-                options={enforcementOptions}
-                value={form.enforcement ?? "enforce"}
-                onValueChange={(v) => set("enforcement", v)}
-              />
-            )}
+          <Field label={t("mode")} hint={enforcementHint ?? undefined}>
+            <Select
+              className="w-full"
+              options={enforcementOptions}
+              value={form.enforcement ?? "enforce"}
+              onValueChange={(v) => set("enforcement", v)}
+            />
           </Field>
-          <Field label="Action">
-            {(c) => (
-              <Select
-                {...c}
-                options={ACTION_OPTIONS}
-                value={form.action ?? "block"}
-                onValueChange={(v) => set("action", v)}
-              />
-            )}
+          <Field label={t("action")}>
+            <Select
+              className="w-full"
+              options={ACTION_OPTIONS}
+              value={form.action ?? "block"}
+              onValueChange={(v) => set("action", v)}
+            />
           </Field>
           {form.action === "block" && (
-            <Field label="What a block stops">
-              {(c) => (
-                <Select
-                  {...c}
-                  options={BLOCK_LEVEL_OPTIONS}
-                  value={form.blockLevel ?? "turn"}
-                  onValueChange={(v) => set("blockLevel", v)}
-                />
-              )}
+            <Field label={t("whatABlockStops")}>
+              <Select
+                className="w-full"
+                options={BLOCK_LEVEL_OPTIONS}
+                value={form.blockLevel ?? "turn"}
+                onValueChange={(v) => set("blockLevel", v)}
+              />
             </Field>
           )}
           {form.action === "steer" && (
             <Field
-              label="Steer message"
-              hint="Injected into the conversation to correct the agent."
+              label={t("steerMessage")}
+              hint={t("injectedIntoTheConversationTo")}
               error={errors.steerMessage}
               className="sm:col-span-2"
             >
-              {(c) => (
-                <Textarea
-                  {...c}
-                  rows={2}
-                  value={form.steerMessage ?? ""}
-                  onChange={(e) => set("steerMessage", e.target.value)}
-                />
-              )}
+              <Textarea
+                className="min-h-24 py-2"
+                rows={2}
+                value={form.steerMessage ?? ""}
+                onChange={(e) => set("steerMessage", e.target.value)}
+              />
             </Field>
           )}
           <Field
-            label="Priority"
-            hint="Higher wins within a tier."
+            label={t("priority")}
+            hint={t("higherWinsWithinATier")}
             error={errors.priority}
           >
-            {(c) => (
-              <Input
-                {...c}
-                inputMode="numeric"
-                value={String(form.priority ?? "")}
-                onChange={(e) =>
-                  set(
-                    "priority",
-                    e.target.value === "" ? Number.NaN : Number(e.target.value),
-                  )
-                }
-              />
-            )}
+            <Input
+              inputMode="numeric"
+              value={String(form.priority ?? "")}
+              onChange={(e) =>
+                set(
+                  "priority",
+                  e.target.value === "" ? Number.NaN : Number(e.target.value),
+                )
+              }
+            />
           </Field>
           <div className="flex items-center gap-2 self-end pb-1.5">
             <Checkbox
@@ -423,17 +402,21 @@ export function PolicyEditorScreen({
               onCheckedChange={(v) => set("enabled", v === true)}
             />
             <label htmlFor="policy-enabled" className="text-sm">
-              On
+              {t("on")}
             </label>
           </div>
         </div>
       </Section>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={saving}>
-          {saving ? "Saving" : editing ? "Save changes" : "Create policy"}
+          {saving
+            ? t("saving")
+            : editing
+              ? t("saveChanges")
+              : t("createPolicy")}
         </Button>
         <Button asChild variant="ghost" size="sm">
-          <Link href={cancelHref}>Cancel</Link>
+          <Link href={cancelHref}>{t("cancel")}</Link>
         </Button>
       </div>
     </form>
@@ -448,26 +431,24 @@ export function PolicyEditorScreen({
           value={source}
           onValueChange={(v) => onSourceChange(v as PolicySource)}
         >
-          <TabsList aria-label="Start from">
-            <TabsTrigger value="blank">Blank</TabsTrigger>
-            <TabsTrigger value="document">From a document</TabsTrigger>
+          <TabsList aria-label={t("startFrom")}>
+            <TabsTrigger value="blank">{t("blank")}</TabsTrigger>
+            <TabsTrigger value="document">{t("fromADocument")}</TabsTrigger>
           </TabsList>
           <TabsContent value="blank" className="pt-4">
             {formBody}
           </TabsContent>
           <TabsContent value="document" className="flex flex-col gap-3 pt-4">
             <Field
-              label="Policy document"
-              hint="Paste the policy as written: an acceptable use policy, a security standard, a runbook. The draft opens in the form for review; nothing is saved until you create it."
+              label={t("policyDocument")}
+              hint={t("pasteThePolicyAsWritten")}
             >
-              {(c) => (
-                <Textarea
-                  {...c}
-                  rows={10}
-                  value={doc}
-                  onChange={(e) => setDoc(e.target.value)}
-                />
-              )}
+              <Textarea
+                className="min-h-24 py-2"
+                rows={10}
+                value={doc}
+                onChange={(e) => setDoc(e.target.value)}
+              />
             </Field>
             {docNote && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -480,7 +461,7 @@ export function PolicyEditorScreen({
               disabled={drafting || !doc.trim()}
               onClick={() => void draft()}
             >
-              {drafting ? "Reading the document" : "Draft the policy"}
+              {drafting ? t("readingTheDocument") : t("draftThePolicy")}
             </Button>
           </TabsContent>
         </Tabs>
