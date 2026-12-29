@@ -27,6 +27,10 @@ type PolicyResult struct {
 	// to everyone on the Django path (#218).
 	OutputFilterRequired bool `json:"output_filter_required"`
 
+	// DowngradeModel, when non-empty, instructs the gateway to rewrite the
+	// request's target model to a lower-cost model for budget-aware routing (#583).
+	DowngradeModel string `json:"downgrade_model,omitempty"`
+
 	// outcome is how Zentinelle answered, which the cluster heartbeat reports
 	// on (#391). CheckPolicy sets it; the zero value is a check that got no
 	// usable answer, so every fallback is counted as one by construction.
@@ -135,8 +139,33 @@ func evaluatePolicy(ctx context.Context, cfg *Config, agentKey string, reqBody P
 		return policyFallback(cfg, fmt.Sprintf("failed to parse %s response: %v", label, err))
 	}
 
+	var extra struct {
+		EffectiveConfig map[string]interface{} `json:"effective_config"`
+		Context         map[string]interface{} `json:"context"`
+	}
+	if err := json.Unmarshal(respBody, &extra); err == nil {
+		result.DowngradeModel = resolveDowngradeModel(result.DowngradeModel, extra.EffectiveConfig, extra.Context)
+	}
+
 	result.outcome = policyDecided
 	return result
+}
+
+func resolveDowngradeModel(topLevel string, effectiveConfig, ctx map[string]interface{}) string {
+	if m := strings.TrimSpace(topLevel); m != "" {
+		return m
+	}
+	for _, container := range []map[string]interface{}{effectiveConfig, ctx} {
+		if container == nil {
+			continue
+		}
+		if raw, ok := container["downgrade_model"].(string); ok {
+			if m := strings.TrimSpace(raw); m != "" {
+				return m
+			}
+		}
+	}
+	return ""
 }
 
 // policyFallback returns the appropriate result when the policy service is unreachable.
