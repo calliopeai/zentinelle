@@ -154,10 +154,11 @@ def decide_approval_request(*, tenant_id, request_id, approve, decided_by, reaso
     """
     from zentinelle.models import AgentEndpoint
     from zentinelle.services.policy_engine import PolicyEngine
+    from zentinelle.services.state_machines import validate_transition
+    target_status = ApprovalRequest.Status.APPROVED if approve else ApprovalRequest.Status.DENIED
     with transaction.atomic(using=router.db_for_write(ApprovalRequest)):
         held = ApprovalRequest.objects.select_for_update().get(tenant_id=tenant_id, pk=request_id)
-        if held.current_status() != ApprovalRequest.Status.PENDING:
-            raise ValueError(f'Approval request is {held.current_status()}, not pending')
+        validate_transition('approval_request', held.current_status(), target_status)
         if approve:
             endpoint = AgentEndpoint.objects.filter(tenant_id=tenant_id, pk=held.endpoint_id_ext).first()
             if endpoint is None:

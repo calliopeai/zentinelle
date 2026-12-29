@@ -21,6 +21,7 @@ from django.db import router, transaction
 from django.utils import timezone
 
 from zentinelle.models import BudgetAccount, BudgetCharge, Policy
+from zentinelle.services.state_machines import validate_budget_charge_amount
 
 PRECISION = Decimal('0.00000001')
 
@@ -66,8 +67,7 @@ def reconcile_charge(charge_id, *, tenant_id, provider_usage, source='provider-a
             actual = Decimal(str(billed_usd)).quantize(Decimal('0.00000001'), rounding=ROUND_UP)
         except Exception as exc:
             raise ValueError('Provider billed_usd must be a non-negative decimal') from exc
-        if not actual.is_finite() or actual < 0:
-            raise ValueError('Provider billed_usd cannot be negative')
+        validate_budget_charge_amount(actual)
     else:
         if (not isinstance(model, str) or not model or
                 not isinstance(input_tokens, int) or isinstance(input_tokens, bool) or
@@ -141,6 +141,7 @@ def reconcile_reported_usage(*, tenant_id, endpoint_id, request_id, cost):
     if cost is None or not request_id or endpoint_id is None:
         return None
     cost = Decimal(cost).quantize(PRECISION, rounding=ROUND_UP)
+    validate_budget_charge_amount(cost)
     with transaction.atomic(using=router.db_for_write(BudgetCharge)):
         charge = BudgetCharge.objects.select_for_update().filter(
             tenant_id=tenant_id, endpoint_id_ext=endpoint_id, request_id=request_id).first()

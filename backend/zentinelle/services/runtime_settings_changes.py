@@ -3,13 +3,13 @@ from django.db import router, transaction
 
 from zentinelle.models import (RuntimeSettingsChange, RuntimeSettingsRevision,
                                TenantConfig)
+from zentinelle.services.state_machines import validate_transition
 
 
 def apply_change(change_id, tenant_id, *, actor=''):
     with transaction.atomic(using=router.db_for_write(RuntimeSettingsChange)):
         change = RuntimeSettingsChange.objects.select_for_update().get(id=change_id, tenant_id=tenant_id)
-        if change.status != RuntimeSettingsChange.Status.APPROVED:
-            raise ValueError('Only approved runtime settings changes can be applied')
+        validate_transition('runtime_settings_change', change.status, RuntimeSettingsChange.Status.APPLIED)
         latest = RuntimeSettingsRevision.objects.filter(tenant_id=tenant_id).order_by('-revision').first()
         current = latest.revision if latest else 0
         if current != change.base_revision:

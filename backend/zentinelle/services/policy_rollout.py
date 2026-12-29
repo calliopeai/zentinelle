@@ -5,6 +5,7 @@ from django.db import router, transaction
 
 from zentinelle.models import (Policy, PolicyChangeAcknowledgement,
                                PolicyChangeSet)
+from zentinelle.services.state_machines import validate_transition
 
 _MUTABLE_FIELDS = {
     'name', 'description', 'policy_type', 'config', 'priority', 'enabled',
@@ -90,8 +91,7 @@ def _promote_change_set(change_id, tenant_id, actor):
     change = PolicyChangeSet.objects.select_for_update().get(
         id=change_id, tenant_id=tenant_id,
     )
-    if change.status != PolicyChangeSet.Status.APPROVED:
-        raise ValueError('Only approved policy changes can be promoted')
+    validate_transition('policy_change_set', change.status, PolicyChangeSet.Status.PROMOTED)
     if not isinstance(change.changes, list):
         raise ValueError('Policy changes must be a list')
     required_acks = change.validation.get('required_acknowledgements', [])
@@ -165,8 +165,7 @@ def _rollback_change_set(change_id, tenant_id, actor):
     change = PolicyChangeSet.objects.select_for_update().get(
         id=change_id, tenant_id=tenant_id,
     )
-    if change.status != PolicyChangeSet.Status.PROMOTED:
-        raise ValueError('Only promoted policy changes can be rolled back')
+    validate_transition('policy_change_set', change.status, PolicyChangeSet.Status.ROLLED_BACK)
     if not isinstance(change.applied_snapshots, list) or not change.applied_snapshots:
         raise ValueError('No promotion snapshots are available for rollback')
 

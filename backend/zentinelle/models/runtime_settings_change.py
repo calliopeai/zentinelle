@@ -32,15 +32,9 @@ class RuntimeSettingsChange(models.Model):
         indexes = [models.Index(fields=['tenant_id', 'status', '-created_at'])]
 
     def transition(self, status, *, actor=''):
-        allowed = {
-            self.Status.DRAFT: {self.Status.STAGED, self.Status.REJECTED},
-            self.Status.STAGED: {self.Status.APPROVED, self.Status.REJECTED},
-            self.Status.APPROVED: {self.Status.APPLIED, self.Status.REJECTED},
-            self.Status.APPLIED: {self.Status.ROLLED_BACK},
-            self.Status.REJECTED: set(), self.Status.ROLLED_BACK: set(),
-        }
-        if status not in allowed.get(self.status, set()):
-            raise ValueError(f'Cannot transition runtime settings change from {self.status} to {status}')
+        from zentinelle.services.state_machines import validate_transition
+
+        validate_transition('runtime_settings_change', self.status, status)
         self.status = status
         if status == self.Status.APPROVED:
             self.approved_by = actor
