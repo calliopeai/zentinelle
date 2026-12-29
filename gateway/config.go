@@ -43,6 +43,16 @@ type Config struct {
 	// changes after being pinned: MCP_STRICT_DIGEST_PIN, false by default.
 	MCPStrictDigestPin bool
 
+	// AutoPromptCache automatically injects Anthropic prompt-caching
+	// cache_control breakpoints on large system prompts and tool definitions
+	// (#595): AUTO_PROMPT_CACHE, false by default.
+	AutoPromptCache bool
+
+	// AutoPromptCacheMinChars is the minimum character length for a system
+	// prompt or serialized tools array to receive automatic prompt-cache
+	// injection (#595): AUTO_PROMPT_CACHE_MIN_CHARS, 4096 by default.
+	AutoPromptCacheMinChars int
+
 	// AllowEnvProviderKeys lets ProviderAPIKeys serve a request whose tenant
 	// has no stored key. Single-tenant only: an env key is one account's key,
 	// and every tenant without a stored key would be served on it.
@@ -240,6 +250,24 @@ func LoadConfig() (*Config, error) {
 		mcpStrictDigestPin = parsed
 	}
 
+	autoPromptCache := false
+	if v := os.Getenv("AUTO_PROMPT_CACHE"); v != "" {
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid AUTO_PROMPT_CACHE value %q: %w", v, err)
+		}
+		autoPromptCache = parsed
+	}
+
+	autoPromptCacheMinChars := defaultAutoPromptCacheMinChars
+	if v := os.Getenv("AUTO_PROMPT_CACHE_MIN_CHARS"); v != "" {
+		parsed, err := strconv.Atoi(v)
+		if err != nil || parsed <= 0 {
+			return nil, fmt.Errorf("invalid AUTO_PROMPT_CACHE_MIN_CHARS value %q", v)
+		}
+		autoPromptCacheMinChars = parsed
+	}
+
 	// A gateway with nowhere to get a provider key would start cleanly and
 	// then refuse every request, which is the failure that looks like health.
 	if gatewayCredential == "" && !(allowEnvKeys && len(providerKeys) > 0) {
@@ -253,9 +281,11 @@ func LoadConfig() (*Config, error) {
 		ZentinelleURL:         zentinelleURL,
 		ProviderAPIKeys:       providerKeys,
 		ProviderBaseURLs:      providerBaseURLs,
-		MCPUpstreams:          mcpUpstreams,
-		MCPStrictDigestPin:    mcpStrictDigestPin,
-		AllowEnvProviderKeys:  allowEnvKeys,
+		MCPUpstreams:            mcpUpstreams,
+		MCPStrictDigestPin:      mcpStrictDigestPin,
+		AutoPromptCache:         autoPromptCache,
+		AutoPromptCacheMinChars: autoPromptCacheMinChars,
+		AllowEnvProviderKeys:    allowEnvKeys,
 		GatewayCredential:     gatewayCredential,
 		GatewayCredentialFile: gatewayCredentialFile,
 		TenantID:              os.Getenv("ZENTINELLE_TENANT_ID"),

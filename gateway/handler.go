@@ -240,6 +240,33 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 5b. Active FinOps: budget-aware model downgrade (#583) and automatic
+	// Anthropic prompt-cache injection (#595).
+	if policyResult.DowngradeModel != "" {
+		if newBody, origModel, rewritten := rewriteRequestModel(body, policyResult.DowngradeModel); rewritten {
+			body = newBody
+			model = policyResult.DowngradeModel
+			w.Header().Set("X-Zentinelle-Model-Downgraded", fmt.Sprintf("%s->%s", origModel, policyResult.DowngradeModel))
+			logJSON("info", "model downgraded by policy", map[string]interface{}{
+				"request_id":      requestID,
+				"provider":        provider.Name,
+				"original_model":  origModel,
+				"downgrade_model": policyResult.DowngradeModel,
+			})
+		}
+	}
+	if g.cfg.AutoPromptCache && (provider.Name == "anthropic" || strings.Contains(upstreamPath, "/messages")) {
+		if newBody, injected := injectAnthropicPromptCache(body, g.cfg.AutoPromptCacheMinChars); injected {
+			body = newBody
+			w.Header().Set("X-Zentinelle-Prompt-Cache-Injected", "true")
+			logJSON("info", "prompt cache control injected", map[string]interface{}{
+				"request_id": requestID,
+				"provider":   provider.Name,
+				"model":      model,
+			})
+		}
+	}
+
 	// 6. Resolve the provider key: the tenant's stored key, or the gateway's
 	// own where that fallback is allowed. Never the client's (#380).
 	apiKey, keySource, keyErr := g.resolveProviderKey(r.Context(), agentKey, provider.Name)
@@ -329,6 +356,11 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 				upstreamReq.Header.Add(key, val)
 			}
 		}
+	}
+
+	// Ensure Content-Length matches the (possibly rewritten) request body.
+	if len(body) > 0 {
+		upstreamReq.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	}
 
 	// Ask for an uncompressed response, whatever the client accepts. The
