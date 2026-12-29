@@ -8,7 +8,11 @@ import { GroupFormDialog, type GroupFormDialogProps } from "./GroupFormDialog";
 const meta = {
   title: "Screens/Agents/Group form dialog",
   component: GroupFormDialog,
-  args: { open: true, onOpenChange: fn(), onSubmit: fn(async () => {}) },
+  args: {
+    open: true,
+    onOpenChange: fn(),
+    onSubmit: fn<GroupFormDialogProps["onSubmit"]>(async () => {}),
+  },
 } satisfies Meta<typeof GroupFormDialog>;
 export default meta;
 
