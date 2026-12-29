@@ -40,6 +40,51 @@ ALLOWED_TRANSITIONS: dict[str, dict[str, frozenset[str]]] = {
         'released': frozenset(),
         'expired': frozenset(),
     },
+    'compliance_report': {
+        'pending': frozenset({'generating', 'failed'}),
+        'generating': frozenset({'completed', 'failed'}),
+        'completed': frozenset(),
+        'failed': frozenset(),
+    },
+    'report': {
+        'pending': frozenset({'generating', 'failed'}),
+        'generating': frozenset({'complete', 'failed'}),
+        'complete': frozenset(),
+        'failed': frozenset(),
+    },
+    'incident': {
+        'open': frozenset({'investigating', 'mitigating', 'resolved', 'closed'}),
+        'investigating': frozenset({'mitigating', 'resolved', 'closed'}),
+        'mitigating': frozenset({'resolved', 'closed'}),
+        'resolved': frozenset({'closed'}),
+        'closed': frozenset(),
+    },
+    'risk_register': {
+        'identified': frozenset({'assessed', 'accepted', 'transferred', 'closed'}),
+        'assessed': frozenset({'mitigating', 'accepted', 'transferred', 'closed'}),
+        'mitigating': frozenset({'accepted', 'transferred', 'closed'}),
+        'accepted': frozenset({'mitigating', 'closed'}),
+        'transferred': frozenset({'closed'}),
+        'closed': frozenset(),
+    },
+    'compliance_alert': {
+        'open': frozenset({'acknowledged', 'investigating', 'resolved', 'false_positive'}),
+        'acknowledged': frozenset({'investigating', 'resolved', 'false_positive'}),
+        'investigating': frozenset({'resolved', 'false_positive'}),
+        'resolved': frozenset(),
+        'false_positive': frozenset(),
+    },
+    'cluster_credential': {
+        'active': frozenset({'rotating', 'revoked', 'expired'}),
+        'rotating': frozenset({'revoked', 'expired'}),
+        'expired': frozenset(),
+        'revoked': frozenset(),
+    },
+    'auth_session': {
+        'active': frozenset({'expired', 'revoked'}),
+        'expired': frozenset(),
+        'revoked': frozenset(),
+    },
 }
 
 

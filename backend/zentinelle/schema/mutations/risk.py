@@ -234,6 +234,14 @@ def update_risk(info: strawberry.types.Info, id: strawberry.ID, input: UpdateRis
         risk.category = input.category
         update_fields.append('category')
     if input.status is not None:
+        if input.status != risk.status:
+            from zentinelle.services.state_machines import (
+                InvalidStateTransitionError, validate_transition)
+
+            try:
+                validate_transition('risk_register', risk.status, input.status)
+            except InvalidStateTransitionError as exc:
+                return UpdateRiskPayload(success=False, errors=[str(exc)])
         risk.status = input.status
         update_fields.append('status')
     if input.likelihood is not None:
@@ -394,6 +402,14 @@ def update_incident(info: strawberry.types.Info, id: strawberry.ID, input: Updat
         incident.severity = input.severity
         update_fields.append('severity')
     if input.status is not None:
+        if input.status != incident.status:
+            from zentinelle.services.state_machines import (
+                InvalidStateTransitionError, validate_transition)
+
+            try:
+                validate_transition('incident', incident.status, input.status)
+            except InvalidStateTransitionError as exc:
+                return UpdateIncidentPayload(success=False, errors=[str(exc)])
         incident.status = input.status
         update_fields.append('status')
     if input.root_cause is not None:
@@ -431,6 +447,14 @@ def acknowledge_incident(info: strawberry.types.Info, id: strawberry.ID) -> Ackn
     if not user_has_org_access(user, incident.tenant_id):
         raise GraphQLError("Access denied")
 
+    from zentinelle.services.state_machines import (
+        InvalidStateTransitionError, validate_transition)
+
+    try:
+        validate_transition('incident', incident.status, Incident.Status.INVESTIGATING)
+    except InvalidStateTransitionError as exc:
+        raise GraphQLError(str(exc))
+
     incident.status = Incident.Status.INVESTIGATING
     incident.acknowledged_at = timezone.now()
     incident.assignee_id = str(user.id)
@@ -455,6 +479,14 @@ def resolve_incident(info: strawberry.types.Info, id: strawberry.ID, resolution:
 
     if not user_has_org_access(user, incident.tenant_id):
         raise GraphQLError("Access denied")
+
+    from zentinelle.services.state_machines import (
+        InvalidStateTransitionError, validate_transition)
+
+    try:
+        validate_transition('incident', incident.status, Incident.Status.RESOLVED)
+    except InvalidStateTransitionError as exc:
+        raise GraphQLError(str(exc))
 
     incident.status = Incident.Status.RESOLVED
     incident.resolved_at = timezone.now()
@@ -486,6 +518,14 @@ def close_incident(info: strawberry.types.Info, id: strawberry.ID, lessons_learn
 
     if not user_has_org_access(user, incident.tenant_id):
         raise GraphQLError("Access denied")
+
+    from zentinelle.services.state_machines import (
+        InvalidStateTransitionError, validate_transition)
+
+    try:
+        validate_transition('incident', incident.status, Incident.Status.CLOSED)
+    except InvalidStateTransitionError as exc:
+        raise GraphQLError(str(exc))
 
     incident.status = Incident.Status.CLOSED
     incident.closed_at = timezone.now()

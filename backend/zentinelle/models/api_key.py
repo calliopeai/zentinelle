@@ -141,6 +141,9 @@ class APIKey(Tracking):
 
     def revoke(self):
         """Revoke this API key."""
+        from zentinelle.services.state_machines import validate_transition
+
+        validate_transition('cluster_credential', self.status, self.Status.REVOKED)
         self.status = self.Status.REVOKED
         self.save(update_fields=['status', 'updated_at'])
 

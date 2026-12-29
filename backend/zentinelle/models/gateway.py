@@ -137,6 +137,19 @@ class GatewayCredential(models.Model):
     def is_live(self) -> bool:
         return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
 
+    @property
+    def status(self) -> str:
+        if self.revoked_at is not None:
+            return 'revoked'
+        if self.expires_at is not None:
+            if self.expires_at <= timezone.now():
+                return 'expired'
+            return 'rotating'
+        return 'active'
+
     def revoke(self):
+        from zentinelle.services.state_machines import validate_transition
+
+        validate_transition('cluster_credential', self.status, 'revoked')
         self.revoked_at = timezone.now()
         self.save(update_fields=['revoked_at'])

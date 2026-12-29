@@ -28,6 +28,7 @@ def generate_report(report_id: int) -> None:
     from zentinelle.services.report_generator import (
         generate_audit_trail, generate_control_coverage,
         generate_violation_summary, rows_to_csv)
+    from zentinelle.services.state_machines import validate_transition
 
     try:
         report = Report.objects.get(id=report_id)
@@ -35,6 +36,7 @@ def generate_report(report_id: int) -> None:
         logger.error("generate_report: Report %s not found", report_id)
         return
 
+    validate_transition('report', report.status, Report.Status.GENERATING)
     report.status = Report.Status.GENERATING
     report.save(update_fields=['status'])
 
@@ -105,6 +107,7 @@ def generate_report(report_id: int) -> None:
         finally:
             os.close(fd)
 
+        validate_transition('report', report.status, Report.Status.COMPLETE)
         report.file_path = file_path
         report.status = Report.Status.COMPLETE
         report.completed_at = timezone.now()
@@ -120,6 +123,7 @@ def generate_report(report_id: int) -> None:
 
     except Exception as exc:
         logger.exception("Report %s generation failed: %s", report_id, exc)
+        validate_transition('report', report.status, Report.Status.FAILED)
         report.status = Report.Status.FAILED
         report.error_message = str(exc)[:500]
         report.save(update_fields=['status', 'error_message'])

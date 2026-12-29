@@ -19,6 +19,8 @@ from rest_framework.views import APIView
 from zentinelle.api.auth import get_tenant_id_from_request
 from zentinelle.api.permissions import PORTAL_AUTH, PortalAccess
 from zentinelle.models import Incident, IncidentComment
+from zentinelle.services.state_machines import (InvalidStateTransitionError,
+                                                validate_transition)
 from zentinelle.temporal.client import start_task
 
 logger = logging.getLogger(__name__)
@@ -170,6 +172,14 @@ class IncidentDetailView(APIView):
                     {'detail': f'Invalid status. Valid values: {sorted(_VALID_STATUSES)}'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            if new_status != incident.status:
+                try:
+                    validate_transition('incident', incident.status, new_status)
+                except InvalidStateTransitionError as exc:
+                    return Response(
+                        {'detail': str(exc)},
+                        status=status.HTTP_409_CONFLICT,
+                    )
             incident.status = new_status
             update_fields.append('status')
             if new_status in (Incident.Status.RESOLVED, Incident.Status.CLOSED) and not incident.resolved_at:
