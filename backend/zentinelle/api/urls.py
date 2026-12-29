@@ -97,6 +97,8 @@ from zentinelle.api.views import (AcknowledgeAlertView, AgentControlView,
                                   TelemetryDeliveryHealthView,
                                   ViolationsListView)
 from zentinelle.api.views.ai_bom import AIBomView
+from zentinelle.api.views.approval_chatops import (ApprovalChatOpsPreviewView,
+                                                   ApprovalQuorumEvaluateView)
 from zentinelle.api.views.approvals import (ApprovalIssueView,
                                             ApprovalRequestDecisionView,
                                             ApprovalRequestListView,
@@ -156,6 +158,8 @@ urlpatterns = [
 
     # Portal auth (session-based, httpOnly cookies)
     path('approvals', ApprovalIssueView.as_view(), name='approval-issue'),
+    path('approvals/chatops/preview', ApprovalChatOpsPreviewView.as_view(), name='approval-chatops-preview'),
+    path('approvals/quorum/evaluate', ApprovalQuorumEvaluateView.as_view(), name='approval-quorum-evaluate'),
     # Held actions (#377): the requesting agent polls; operators list and decide.
     path('approvals/requests', ApprovalRequestListView.as_view(), name='approval-request-list'),
     path('approvals/requests/<uuid:request_id>', ApprovalRequestStatusView.as_view(), name='approval-request'),
