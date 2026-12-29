@@ -130,6 +130,7 @@ from zentinelle.api.views.audit_integrity import (GdprDsarExportView,
                                                   WormCheckpointView)
 from zentinelle.api.views.auth import (AuthConfigView, CSRFTokenView,
                                        LoginView, LogoutView, MeView)
+from zentinelle.api.views.capabilities import CapabilitiesView
 from zentinelle.api.views.delegation import DelegationIssueView
 from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
                                                 FleetEffectivenessView,
@@ -164,6 +165,7 @@ urlpatterns = [
     path('ready', ReadyView.as_view(), name='ready'),
     path('metrics', PrometheusMetricsView.as_view(), name='prometheus-metrics'),
     path('telemetry/health', TelemetryDeliveryHealthView.as_view(), name='telemetry-health'),
+    path('capabilities', CapabilitiesView.as_view(), name='capabilities'),
 
     # Portal auth (session-based, httpOnly cookies)
     path('approvals', ApprovalIssueView.as_view(), name='approval-issue'),
