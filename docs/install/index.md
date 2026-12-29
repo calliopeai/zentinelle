@@ -141,6 +141,7 @@ Read in the installer and Zentinelle source; each one can stop a clean-account r
 
 ## Related
 
+- [Kubernetes Helm Blueprint](kubernetes-helm.md): deploy Zentinelle on any Kubernetes 1.26+ cluster with `charts/zentinelle/`, HPA/KEDA, `ServiceMonitor`, `ensure_admin`, and the `/onboarding` wizard.
 - [Deployment Guide](../wiki/Deployment-Guide.md): Docker Compose, the production environment variables, and running Zentinelle without the installer.
 - [Policy Reference](../wiki/Policy-Reference.md): every policy type and its settings.
 - [API Reference](../wiki/API-Reference.md): `register`, `evaluate`, `deregister` and the rest of the agent contract.
