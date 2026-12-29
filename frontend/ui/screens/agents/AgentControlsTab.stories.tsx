@@ -16,7 +16,7 @@ const meta = {
     state: "ready",
     data: control,
     onRetry: fn(),
-    onAction: fn(async () => {}),
+    onAction: fn<AgentControlsTabProps["onAction"]>(async () => {}),
   },
 } satisfies Meta<typeof AgentControlsTab>;
 export default meta;
