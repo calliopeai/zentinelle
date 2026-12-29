@@ -77,6 +77,24 @@ var providers = map[string]Provider{
 		AuthPrefix:   "Bearer ",
 		OptionalAuth: true,
 	},
+	"mistral": {
+		Name:       "mistral",
+		BaseURL:    "https://api.mistral.ai",
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
+	"deepseek": {
+		Name:       "deepseek",
+		BaseURL:    "https://api.deepseek.com",
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
+	"vertex": {
+		Name:       "vertex",
+		BaseURL:    "https://us-central1-aiplatform.googleapis.com",
+		AuthHeader: "Authorization",
+		AuthPrefix: "Bearer ",
+	},
 }
 
 // upstreamOverride, when set, sends every provider's traffic to one base URL
@@ -125,12 +143,33 @@ func DetectProvider(path string) (Provider, string, bool) {
 		remaining := rest[slashIdx:]
 		if p, ok := providers[provName]; ok {
 			// For OpenAI-compatible explicit routing, prefix /v1 if not already present
-			if (provName == "openai" || provName == "openrouter" || provName == "vllm" || provName == "ollama" || provName == "openai_compatible") && !strings.HasPrefix(remaining, "/v1") {
+			if (provName == "openai" || provName == "openrouter" || provName == "vllm" || provName == "ollama" || provName == "openai_compatible" || provName == "mistral" || provName == "deepseek") && !strings.HasPrefix(remaining, "/v1") {
 				remaining = "/v1" + remaining
 			}
 			return p, remaining, true
 		}
 		return Provider{}, "", false
+	}
+
+	// Direct provider prefix routing (#556): /mistral/..., /deepseek/..., /vertex/...
+	switch {
+	case strings.HasPrefix(path, "/mistral/"):
+		remaining := strings.TrimPrefix(path, "/mistral")
+		if !strings.HasPrefix(remaining, "/v1") {
+			remaining = "/v1" + remaining
+		}
+		return providers["mistral"], remaining, true
+
+	case strings.HasPrefix(path, "/deepseek/"):
+		remaining := strings.TrimPrefix(path, "/deepseek")
+		if !strings.HasPrefix(remaining, "/v1") {
+			remaining = "/v1" + remaining
+		}
+		return providers["deepseek"], remaining, true
+
+	case strings.HasPrefix(path, "/vertex/"):
+		remaining := strings.TrimPrefix(path, "/vertex")
+		return providers["vertex"], remaining, true
 	}
 
 	// Auto-detect from path
@@ -168,13 +207,21 @@ var inferenceRoutes = map[string]*regexp.Regexp{
 	"vllm":              regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
 	"ollama":            regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
 	"openai_compatible": regexp.MustCompile(`^/v1/(chat/completions|completions|responses|embeddings)$`),
+	"mistral":           regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings|fim/completions)$`),
+	"deepseek":          regexp.MustCompile(`^/v1/(chat/completions|completions|embeddings)$`),
+	"vertex": regexp.MustCompile(`^/(v1(beta1?)?/)?(projects/[A-Za-z0-9._-]+/locations/[A-Za-z0-9._-]+/publishers/[A-Za-z0-9._-]+/)?models/[A-Za-z0-9._-]+:` +
+		`(generateContent|streamGenerateContent|countTokens|embedContent|batchEmbedContents|predict)$`),
 }
 
 func canonicalProviderName(name string) string {
-	if name == "aws_bedrock" {
+	switch name {
+	case "aws_bedrock":
 		return "bedrock"
+	case "vertex_ai":
+		return "vertex"
+	default:
+		return name
 	}
-	return name
 }
 
 // IsInferenceRoute reports whether a request may be forwarded: a POST to one

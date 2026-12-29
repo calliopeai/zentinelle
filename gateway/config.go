@@ -30,8 +30,14 @@ type Config struct {
 
 	// ProviderBaseURLs overrides upstream base URLs per provider name, loaded
 	// from provider-specific environment variables (VLLM_BASE_URL,
-	// OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, AZURE_OPENAI_ENDPOINT).
+	// OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, AZURE_OPENAI_ENDPOINT,
+	// MISTRAL_BASE_URL, DEEPSEEK_BASE_URL, VERTEX_BASE_URL).
 	ProviderBaseURLs map[string]string
+
+	// FailoverProviders maps a primary provider name to an ordered list of
+	// fallback provider names used when the primary returns a transient
+	// failover status (429, 502, 503, 504, 529) (#595): FAILOVER_PROVIDERS.
+	FailoverProviders map[string][]string
 
 	// MCPUpstreams maps MCP server names to their upstream JSON-RPC endpoint
 	// URLs, loaded from MCP_UPSTREAMS (JSON object or comma-separated name=url
@@ -235,6 +241,7 @@ func LoadConfig() (*Config, error) {
 
 	providerKeys := loadProviderKeys(os.Environ())
 	providerBaseURLs := loadProviderBaseURLs()
+	failoverProviders := parseFailoverProviders(os.Getenv("FAILOVER_PROVIDERS"))
 
 	mcpUpstreams, err := parseMCPUpstreams(os.Getenv("MCP_UPSTREAMS"))
 	if err != nil {
@@ -281,7 +288,8 @@ func LoadConfig() (*Config, error) {
 		ZentinelleURL:         zentinelleURL,
 		ProviderAPIKeys:       providerKeys,
 		ProviderBaseURLs:      providerBaseURLs,
-		MCPUpstreams:            mcpUpstreams,
+		FailoverProviders:     failoverProviders,
+		MCPUpstreams:          mcpUpstreams,
 		MCPStrictDigestPin:      mcpStrictDigestPin,
 		AutoPromptCache:         autoPromptCache,
 		AutoPromptCacheMinChars: autoPromptCacheMinChars,
@@ -334,6 +342,9 @@ func loadProviderKeys(environ []string) map[string]string {
 		{"OPENROUTER_API_KEY", "openrouter"},
 		{"AZURE_OPENAI_API_KEY", "azure_openai"},
 		{"AWS_BEARER_TOKEN_BEDROCK", "bedrock"},
+		{"MISTRAL_API_KEY", "mistral"},
+		{"DEEPSEEK_API_KEY", "deepseek"},
+		{"VERTEX_API_KEY", "vertex"},
 	} {
 		if v := os.Getenv(legacy.env); v != "" {
 			keys[legacy.provider] = v
@@ -397,6 +408,9 @@ func loadProviderBaseURLs() map[string]string {
 		{"OLLAMA_BASE_URL", "ollama"},
 		{"OPENAI_COMPATIBLE_BASE_URL", "openai_compatible"},
 		{"AZURE_OPENAI_ENDPOINT", "azure_openai"},
+		{"MISTRAL_BASE_URL", "mistral"},
+		{"DEEPSEEK_BASE_URL", "deepseek"},
+		{"VERTEX_BASE_URL", "vertex"},
 	} {
 		if v := strings.TrimRight(strings.TrimSpace(os.Getenv(spec.env)), "/"); v != "" {
 			urls[spec.provider] = v
