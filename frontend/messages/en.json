@@ -3178,5 +3178,203 @@
       "modelsFailed": "The provider's models could not be loaded.",
       "modelsNotSaved": "The models were not saved."
     }
+  },
+  "onboarding": {
+    "wizard": {
+      "title": "Governance onboarding",
+      "description": "Answer five questions to establish your compliance baseline, model providers, budget guardrails, PII controls, and tool approvals.",
+      "stepsNavLabel": "Onboarding steps",
+      "stepCounter": "Step {current} of {total}",
+      "steps": {
+        "1": {
+          "short": "Compliance",
+          "title": "Compliance baseline",
+          "description": "Choose the primary compliance pack to seed your initial governance policies."
+        },
+        "2": {
+          "short": "Providers",
+          "title": "Model providers",
+          "description": "Select the LLM providers your agents are allowed to call."
+        },
+        "3": {
+          "short": "Budget",
+          "title": "Monthly budget & downgrade",
+          "description": "Set a monthly USD cap, soft-alert threshold, and optional automatic model downgrade."
+        },
+        "4": {
+          "short": "Data & PII",
+          "title": "Data protection & PII",
+          "description": "Choose how Zentinelle handles personally identifiable information in prompts and outputs."
+        },
+        "5": {
+          "short": "Approvals",
+          "title": "High-risk tool approvals",
+          "description": "Decide how agents execute sensitive or state-changing tools."
+        }
+      },
+      "packs": {
+        "groupLabel": "Primary compliance pack",
+        "owasp_agentic": {
+          "label": "OWASP Agentic Top 10",
+          "description": "Guardrails for prompt injection, tool misuse, memory poisoning, and rogue autonomy.",
+          "tag": "Recommended"
+        },
+        "iso_42001": {
+          "label": "ISO/IEC 42001",
+          "description": "AI Management System controls covering risk assessment, oversight, and lifecycle governance.",
+          "tag": "Standard"
+        },
+        "eu_ai_act": {
+          "label": "EU AI Act",
+          "description": "Transparency, human oversight, and risk classification baseline for EU deployments.",
+          "tag": "Regulation"
+        },
+        "eu_ai_act_annex_iii": {
+          "label": "EU AI Act (Annex III High-Risk)",
+          "description": "Strict conformity, logging, and human-in-the-loop controls for Annex III high-risk AI systems.",
+          "tag": "High-risk"
+        },
+        "soc2": {
+          "label": "SOC 2",
+          "description": "Trust Services Criteria controls for security, availability, and audit evidence.",
+          "tag": "Audit"
+        },
+        "hipaa": {
+          "label": "HIPAA",
+          "description": "PHI redaction, strict access boundaries, and retention controls for healthcare workloads.",
+          "tag": "Healthcare"
+        },
+        "gdpr": {
+          "label": "GDPR",
+          "description": "Data minimization, lawful basis logging, and PII protection for EU personal data.",
+          "tag": "Privacy"
+        },
+        "nist_ai_rmf": {
+          "label": "NIST AI RMF",
+          "description": "Govern, Map, Measure, and Manage baseline aligned with the NIST AI Risk Management Framework.",
+          "tag": "Framework"
+        }
+      },
+      "providers": {
+        "groupLabel": "Active model providers",
+        "selectHint": "Select at least one model provider to continue.",
+        "selectedCount": "{count, plural, one {# provider selected} other {# providers selected}}",
+        "anthropic": {
+          "label": "Anthropic",
+          "description": "Claude models via Anthropic API."
+        },
+        "bedrock": {
+          "label": "Amazon Bedrock",
+          "description": "Managed foundation models inside your AWS account."
+        },
+        "openai": {
+          "label": "OpenAI",
+          "description": "GPT and reasoning models via OpenAI API."
+        },
+        "google": {
+          "label": "Google",
+          "description": "Gemini models via Google AI or Vertex AI."
+        },
+        "azure_openai": {
+          "label": "Azure OpenAI",
+          "description": "Enterprise OpenAI deployments hosted on Microsoft Azure."
+        },
+        "openrouter": {
+          "label": "OpenRouter",
+          "description": "Unified routing across multiple hosted model providers."
+        },
+        "vllm": {
+          "label": "vLLM",
+          "description": "Self-hosted high-throughput OpenAI-compatible inference."
+        },
+        "ollama": {
+          "label": "Ollama",
+          "description": "Local and air-gapped open-weights model runtime."
+        }
+      },
+      "budget": {
+        "presetsLabel": "Monthly budget presets",
+        "presetAmount": "${amount}",
+        "customLabel": "Monthly USD budget cap",
+        "customHint": "Maximum monthly AI spend across your organization.",
+        "customInvalid": "Enter a budget greater than $0.",
+        "alertThresholdLabel": "Soft-alert threshold (%)",
+        "alertThresholdHint": "Notify operators when monthly spend reaches this percentage of the cap.",
+        "alertThresholdInvalid": "Enter a percentage between 1 and 100.",
+        "autoDowngradeLabel": "Auto-downgrade models near cap",
+        "autoDowngradeHint": "Route non-critical requests to lower-cost models once the soft-alert threshold is crossed instead of hard-blocking."
+      },
+      "pii": {
+        "groupLabel": "Data protection and PII handling",
+        "audit": {
+          "label": "Audit only",
+          "description": "Detect and log PII in telemetry without modifying or blocking requests."
+        },
+        "pseudonymize": {
+          "label": "Pseudonymize (reversible per-session)",
+          "description": "Replace PII with deterministic per-session tokens before model calls and restore in responses."
+        },
+        "block": {
+          "label": "Block",
+          "description": "Reject requests containing unredacted PII before they leave your boundary."
+        }
+      },
+      "approvals": {
+        "groupLabel": "High-risk tool approval policy",
+        "auto_allow": {
+          "label": "Auto-allow",
+          "description": "Permit tool calls with full audit logging and no interactive pause."
+        },
+        "require_approval": {
+          "label": "Require approval (AHP human-in-the-loop)",
+          "description": "Pause high-risk tool executions until an operator approves via the Agent Handshake Protocol."
+        },
+        "strict_contain": {
+          "label": "Strict contain",
+          "description": "Deny high-risk or state-changing tools by default unless explicitly allowlisted per agent."
+        }
+      },
+      "summary": {
+        "title": "Governance plan summary",
+        "description": "Review your baseline before applying.",
+        "compliance": "Compliance baseline",
+        "providers": "Model providers",
+        "noProviders": "None selected",
+        "budget": "Monthly budget",
+        "budgetValue": "${amount}/mo · {threshold}% alert",
+        "downgradeOn": "Auto-downgrade enabled",
+        "downgradeOff": "Hard cap enforcement",
+        "pii": "Data protection & PII",
+        "approvals": "High-risk tool approvals"
+      },
+      "actions": {
+        "back": "Back",
+        "next": "Next",
+        "apply": "Apply baseline",
+        "applying": "Applying baseline...",
+        "retry": "Retry apply",
+        "goToDashboard": "Go to dashboard",
+        "runAgain": "Configure another baseline"
+      },
+      "error": {
+        "title": "Could not apply governance baseline"
+      },
+      "applied": {
+        "badge": "Baseline active",
+        "title": "Governance baseline applied",
+        "description": "Your compliance pack and budget guardrail are now active for this organization.",
+        "packLabel": "Compliance pack",
+        "policiesCreatedLabel": "Policies created",
+        "policiesUpdatedLabel": "Policies updated",
+        "budgetPolicyLabel": "Budget policy",
+        "policiesCount": "{count, plural, one {# policy} other {# policies}}"
+      },
+      "connected": {
+        "packActivationFailed": "Could not activate the selected compliance pack.",
+        "budgetPolicyFailed": "Could not create the monthly budget policy.",
+        "budgetPolicyName": "Monthly AI Budget Baseline",
+        "budgetPolicyDescription": "Created by the governance onboarding wizard (${amount}/mo cap, {threshold}% alert threshold)."
+      }
+    }
   }
 }
