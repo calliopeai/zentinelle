@@ -49,6 +49,12 @@ nav:
     - Standalone on ECS: install/standalone-ecs.md
     - Inside Astrolift: install/in-astrolift.md
     - Full stack: install/full-stack.md
+    - Kubernetes (Helm): install/kubernetes-helm.md
+  - Guides:
+    - Active FinOps & Token Metering: guides/finops.md
+    - Observability, OTLP & SIEM: guides/observability-otlp.md
+    - MCP Governance & Proxy: guides/mcp-governance.md
+    - Agent Effectiveness & Assertions: guides/agent-effectiveness.md
   - Tech Stack: tech-stack.md
   - Reference:
     - Overview: wiki/Home.md

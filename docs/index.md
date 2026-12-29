@@ -41,7 +41,16 @@ Three integration modes:
 **Get started**
 
 - [Quick Start](getting-started.md) — Docker compose up in 5 minutes
+- [Kubernetes Helm Blueprint](install/kubernetes-helm.md) — Native Helm chart, HPA/KEDA, ServiceMonitor & `/onboarding`
+- [Install Blueprints (AWS)](install/index.md) — AWS ECS, Astrolift & full-stack deployment guides
 - [Tech Stack](tech-stack.md)
+
+**Guides**
+
+- [Active FinOps & Token Metering](guides/finops.md) — Prompt-cache pricing, model downgrade, failover & FOCUS 1.1 export
+- [Observability, OTLP & SIEM](guides/observability-otlp.md) — OTLP traces, `/traces` waterfall, loop detection, SIEM & Prometheus
+- [MCP Governance & Proxy](guides/mcp-governance.md) — Native Go `/mcp/<server>` proxy, manifest pinning, output DLP & `zentinelle-mcp`
+- [Agent Effectiveness & Assertions](guides/agent-effectiveness.md) — Deterministic contract assertions, scorecards & SDK integration
 
 **Reference**
 
@@ -49,7 +58,6 @@ Three integration modes:
 - [Agent Host Protocol](agent-host.md) — AHP approvals, hooks & OTLP traces
 - [MITRE ATLAS Guardrails](atlas-guardrails.md) — threat & control evidence mapping
 - [Scale-Out Architecture](scale-out.md) — Temporal, ClickHouse & multi-cluster gateway
-- [Install Blueprints](install/aws-ecs.md) — AWS ECS, EKS & Kubernetes deployment guides
 - [SDKs & Plugins](https://github.com/calliopeai/zentinelle-sdk) — Python, TypeScript, Go, Java, C# + 16 plugins
 
 **Project**
