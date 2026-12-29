@@ -143,6 +143,7 @@ from zentinelle.api.views.loop_siem import LoopCheckView, SiemExportView
 from zentinelle.api.views.metrics import PrometheusMetricsView
 from zentinelle.api.views.operator import OperatorAgentView, OperatorPolicyView
 from zentinelle.api.views.otlp import OtlpTracesView
+from zentinelle.api.views.password import ChangePasswordView
 from zentinelle.api.views.policy_gitops import (PolicyManifestApplyView,
                                                 PolicyManifestDiffView,
                                                 PolicyManifestSimulateView,
@@ -179,6 +180,7 @@ urlpatterns = [
     path('auth/login', LoginView.as_view(), name='auth-login'),
     path('auth/logout', LogoutView.as_view(), name='auth-logout'),
     path('auth/me', MeView.as_view(), name='auth-me'),
+    path('auth/change-password', ChangePasswordView.as_view(), name='auth-change-password'),
     path('auth/oidc/login', OIDCLoginView.as_view(), name='auth-oidc-login'),
     path('auth/oidc/callback', OIDCCallbackView.as_view(), name='auth-oidc-callback'),
 
