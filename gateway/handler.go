@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -159,7 +160,7 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// (models/cheap/../expensive) while the provider, normalising it, serves
 	// another, so the path is resolved here, before the route check, and the
 	// resolved one is forwarded.
-	if provider.Name == "google" || provider.Name == "bedrock" || provider.Name == "azure_openai" {
+	if provider.Name == "google" || provider.Name == "vertex" || provider.Name == "bedrock" || provider.Name == "azure_openai" {
 		upstreamPath = path.Clean(upstreamPath)
 	}
 	if !IsInferenceRoute(provider, r.Method, upstreamPath) {
@@ -284,114 +285,20 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 7. Build upstream URL
-	upstreamBaseURL := provider.BaseURL
-	if upstreamOverride == "" {
-		if configured := strings.TrimRight(strings.TrimSpace(g.cfg.BaseURLForProvider(provider.Name)), "/"); configured != "" {
-			upstreamBaseURL = configured
-		}
-	}
-	var bedrockCreds bedrockCredentials
-	var bedrockRegion string
-	if provider.Name == "bedrock" {
-		var parseErr error
-		bedrockCreds, parseErr = parseBedrockCredentials(apiKey)
-		if parseErr != nil {
-			logJSON("error", "invalid bedrock credentials", map[string]interface{}{
-				"request_id": requestID,
-				"provider":   provider.Name,
-				"error":      parseErr.Error(),
-			})
-			writeJSONError(w, http.StatusServiceUnavailable, "invalid_provider_credentials", "configured Bedrock credentials are invalid")
-			return
-		}
-		var regionErr error
-		bedrockRegion, regionErr = resolveBedrockRegion(bedrockCreds, r.Header.Get("X-Zentinelle-Bedrock-Region"))
-		if regionErr != nil {
-			writeJSONError(w, http.StatusBadRequest, "invalid_bedrock_region", regionErr.Error())
-			return
-		}
-		upstreamBaseURL = bedrockUpstreamBaseURL(provider, bedrockRegion)
-	}
-	if upstreamBaseURL == "" {
-		logJSON("error", "provider base URL not configured", map[string]interface{}{
+	// 7-8. Build upstream URL and request
+	upstreamReq, upstreamURL, buildErr := g.buildUpstreamRequest(r, provider, upstreamPath, body, apiKey, requestID)
+	if buildErr != nil {
+		fields := map[string]interface{}{
 			"request_id": requestID,
 			"provider":   provider.Name,
-		})
-		writeJSONError(w, http.StatusServiceUnavailable, "provider_not_configured",
-			fmt.Sprintf("no upstream endpoint configured for provider %s", provider.Name))
+		}
+		if buildErr.cause != nil {
+			fields["error"] = buildErr.cause.Error()
+		}
+		logJSON("error", buildErr.logMsg, fields)
+		writeJSONError(w, buildErr.status, buildErr.code, buildErr.detail)
 		return
 	}
-	wirePath := upstreamPath
-	if provider.Name == "bedrock" {
-		wirePath = encodeBedrockModelPath(upstreamPath)
-	}
-	upstreamURL := upstreamBaseURL + wirePath
-	if query := withoutKeyParam(r.URL.RawQuery); query != "" {
-		upstreamURL += "?" + query
-	}
-
-	// 8. Build upstream request
-	upstreamReq, err := http.NewRequestWithContext(r.Context(), r.Method, upstreamURL, nil)
-	if err != nil {
-		logJSON("error", "failed to create upstream request", map[string]interface{}{
-			"request_id": requestID,
-			"error":      err.Error(),
-		})
-		writeJSONError(w, http.StatusInternalServerError, "upstream_request_error", "failed to build upstream request")
-		return
-	}
-
-	// Set body on the upstream request
-	if len(body) > 0 {
-		upstreamReq.Body = io.NopCloser(strings.NewReader(string(body)))
-		upstreamReq.ContentLength = int64(len(body))
-	}
-
-	// Copy headers, stripping hop-by-hop, zentinelle-specific and client
-	// credential ones
-	for key, vals := range r.Header {
-		if ShouldForwardHeader(key) {
-			for _, val := range vals {
-				upstreamReq.Header.Add(key, val)
-			}
-		}
-	}
-
-	// Ensure Content-Length matches the (possibly rewritten) request body.
-	if len(body) > 0 {
-		upstreamReq.Header.Set("Content-Length", strconv.Itoa(len(body)))
-	}
-
-	// Ask for an uncompressed response, whatever the client accepts. The
-	// gateway reads every response to meter it and, where a filter applies,
-	// to inspect it; a gzip body read as text meters nothing and hides its
-	// content from the filter. SDKs send Accept-Encoding: gzip by default.
-	upstreamReq.Header.Set("Accept-Encoding", "identity")
-
-	// Set Host header to upstream hostname before signing (SigV4 signs Host).
-	parsed, _ := url.Parse(upstreamBaseURL)
-	if parsed != nil {
-		upstreamReq.Host = parsed.Host
-	}
-
-	// Inject provider auth
-	if provider.Name == "bedrock" {
-		if signErr := applyBedrockAuth(upstreamReq, body, bedrockCreds, bedrockRegion, time.Now()); signErr != nil {
-			logJSON("error", "failed to sign bedrock request", map[string]interface{}{
-				"request_id": requestID,
-				"provider":   provider.Name,
-				"error":      signErr.Error(),
-			})
-			writeJSONError(w, http.StatusInternalServerError, "upstream_auth_error", "failed to authenticate Bedrock request")
-			return
-		}
-	} else if apiKey != "" {
-		upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
-	}
-
-	// Forward request ID
-	upstreamReq.Header.Set("X-Request-ID", requestID)
 
 	// 9. Forward request
 	upstreamStart := time.Now()
@@ -420,7 +327,79 @@ func (g *Gateway) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	metricUpstreamDuration.observe(labels("provider", provider.Name), time.Since(upstreamStart).Seconds())
-	defer upstreamResp.Body.Close()
+	defer func() {
+		if upstreamResp != nil && upstreamResp.Body != nil {
+			upstreamResp.Body.Close()
+		}
+	}()
+
+	// 9b. Automatic multi-provider failover on transient status codes (#595).
+	// At most one failover hop is performed per request to avoid retry loops.
+	if isFailoverStatus(upstreamResp.StatusCode) && len(g.cfg.FailoverProviders[provider.Name]) > 0 {
+		primaryName := provider.Name
+		primaryStatus := upstreamResp.StatusCode
+		for _, fbName := range g.cfg.FailoverProviders[primaryName] {
+			fbProvider, ok := providers[fbName]
+			if !ok || fbProvider.Name == primaryName {
+				continue
+			}
+			fbKey, fbKeySource, fbKeyErr := g.resolveProviderKey(r.Context(), agentKey, fbProvider.Name)
+			if fbKeyErr != nil {
+				logJSON("warn", "failover candidate skipped: no provider key", map[string]interface{}{
+					"request_id": requestID,
+					"primary":    primaryName,
+					"fallback":   fbProvider.Name,
+					"error":      fbKeyErr.code,
+				})
+				continue
+			}
+			fbReq, fbURL, fbBuildErr := g.buildUpstreamRequest(r, fbProvider, upstreamPath, body, fbKey, requestID)
+			if fbBuildErr != nil {
+				logJSON("warn", "failover candidate skipped: could not build request", map[string]interface{}{
+					"request_id": requestID,
+					"primary":    primaryName,
+					"fallback":   fbProvider.Name,
+					"error":      fbBuildErr.code,
+				})
+				continue
+			}
+
+			// Drain and close the failed primary response before retrying.
+			_, _ = io.Copy(io.Discard, io.LimitReader(upstreamResp.Body, 64<<10))
+			_ = upstreamResp.Body.Close()
+
+			logJSON("warn", "failing over request to fallback provider", map[string]interface{}{
+				"request_id":     requestID,
+				"primary":        primaryName,
+				"primary_status": primaryStatus,
+				"fallback":       fbProvider.Name,
+				"upstream":       fbURL,
+				"key_source":     fbKeySource,
+			})
+
+			fbStart := time.Now()
+			fbResp, fbErr := g.client.Do(fbReq)
+			if fbErr != nil {
+				logJSON("error", "failover upstream request failed", map[string]interface{}{
+					"request_id": requestID,
+					"primary":    primaryName,
+					"fallback":   fbProvider.Name,
+					"error":      fbErr.Error(),
+				})
+				metricUpstreamErrors.inc(labels("provider", fbProvider.Name, "error_type", "request_failed"))
+				writeJSONError(w, http.StatusBadGateway, "upstream_error", fmt.Sprintf("failover upstream request failed: %v", fbErr))
+				return
+			}
+			metricUpstreamDuration.observe(labels("provider", fbProvider.Name), time.Since(fbStart).Seconds())
+
+			provider = fbProvider
+			upstreamResp = fbResp
+			streaming = isStreamingRequest(body, r.Header.Get("Accept")) ||
+				(provider.Name == "bedrock" && strings.HasSuffix(upstreamPath, "/converse-stream"))
+			w.Header().Set("X-Zentinelle-Failover", fmt.Sprintf("%s->%s", primaryName, fbProvider.Name))
+			break
+		}
+	}
 
 	// 10. Stream or copy response
 	//
@@ -584,7 +563,7 @@ func extractModel(body []byte, providerName string, upstreamPath string) string 
 		}
 	}
 
-	if providerName == "google" {
+	if providerName == "google" || providerName == "vertex" {
 		if _, rest, ok := strings.Cut(upstreamPath, "/models/"); ok {
 			if end := strings.IndexAny(rest, ":/"); end >= 0 {
 				rest = rest[:end]
@@ -622,6 +601,135 @@ func generateRequestID() string {
 	b[6] = (b[6] & 0x0f) | 0x40
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// upstreamBuildError describes a failure to construct an upstream provider request.
+type upstreamBuildError struct {
+	status int
+	code   string
+	detail string
+	logMsg string
+	cause  error
+}
+
+// buildUpstreamRequest constructs a ready-to-send upstream HTTP request for the
+// given provider, buffered request body, and resolved API key.
+func (g *Gateway) buildUpstreamRequest(
+	r *http.Request,
+	provider Provider,
+	upstreamPath string,
+	body []byte,
+	apiKey string,
+	requestID string,
+) (*http.Request, string, *upstreamBuildError) {
+	upstreamBaseURL := provider.BaseURL
+	if upstreamOverride == "" {
+		if configured := strings.TrimRight(strings.TrimSpace(g.cfg.BaseURLForProvider(provider.Name)), "/"); configured != "" {
+			upstreamBaseURL = configured
+		}
+	}
+
+	var bedrockCreds bedrockCredentials
+	var bedrockRegion string
+	if provider.Name == "bedrock" {
+		var parseErr error
+		bedrockCreds, parseErr = parseBedrockCredentials(apiKey)
+		if parseErr != nil {
+			return nil, "", &upstreamBuildError{
+				status: http.StatusServiceUnavailable,
+				code:   "invalid_provider_credentials",
+				detail: "configured Bedrock credentials are invalid",
+				logMsg: "invalid bedrock credentials",
+				cause:  parseErr,
+			}
+		}
+		var regionErr error
+		bedrockRegion, regionErr = resolveBedrockRegion(bedrockCreds, r.Header.Get("X-Zentinelle-Bedrock-Region"))
+		if regionErr != nil {
+			return nil, "", &upstreamBuildError{
+				status: http.StatusBadRequest,
+				code:   "invalid_bedrock_region",
+				detail: regionErr.Error(),
+				logMsg: "invalid bedrock region",
+				cause:  regionErr,
+			}
+		}
+		upstreamBaseURL = bedrockUpstreamBaseURL(provider, bedrockRegion)
+	}
+	if upstreamBaseURL == "" {
+		return nil, "", &upstreamBuildError{
+			status: http.StatusServiceUnavailable,
+			code:   "provider_not_configured",
+			detail: fmt.Sprintf("no upstream endpoint configured for provider %s", provider.Name),
+			logMsg: "provider base URL not configured",
+		}
+	}
+
+	wirePath := upstreamPath
+	if provider.Name == "bedrock" {
+		wirePath = encodeBedrockModelPath(upstreamPath)
+	}
+	upstreamURL := upstreamBaseURL + wirePath
+	if query := withoutKeyParam(r.URL.RawQuery); query != "" {
+		upstreamURL += "?" + query
+	}
+
+	upstreamReq, err := http.NewRequestWithContext(r.Context(), r.Method, upstreamURL, nil)
+	if err != nil {
+		return nil, "", &upstreamBuildError{
+			status: http.StatusInternalServerError,
+			code:   "upstream_request_error",
+			detail: "failed to build upstream request",
+			logMsg: "failed to create upstream request",
+			cause:  err,
+		}
+	}
+
+	if len(body) > 0 {
+		upstreamReq.Body = io.NopCloser(bytes.NewReader(body))
+		upstreamReq.ContentLength = int64(len(body))
+	}
+
+	for key, vals := range r.Header {
+		if ShouldForwardHeader(key) {
+			for _, val := range vals {
+				upstreamReq.Header.Add(key, val)
+			}
+		}
+	}
+
+	if len(body) > 0 {
+		upstreamReq.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	}
+
+	// Ask for an uncompressed response, whatever the client accepts. The
+	// gateway reads every response to meter it and, where a filter applies,
+	// to inspect it; a gzip body read as text meters nothing and hides its
+	// content from the filter. SDKs send Accept-Encoding: gzip by default.
+	upstreamReq.Header.Set("Accept-Encoding", "identity")
+
+	// Set Host header to upstream hostname before signing (SigV4 signs Host).
+	parsed, _ := url.Parse(upstreamBaseURL)
+	if parsed != nil {
+		upstreamReq.Host = parsed.Host
+	}
+
+	if provider.Name == "bedrock" {
+		if signErr := applyBedrockAuth(upstreamReq, body, bedrockCreds, bedrockRegion, time.Now()); signErr != nil {
+			return nil, "", &upstreamBuildError{
+				status: http.StatusInternalServerError,
+				code:   "upstream_auth_error",
+				detail: "failed to authenticate Bedrock request",
+				logMsg: "failed to sign bedrock request",
+				cause:  signErr,
+			}
+		}
+	} else if apiKey != "" {
+		upstreamReq.Header.Set(provider.AuthHeader, provider.AuthPrefix+apiKey)
+	}
+
+	upstreamReq.Header.Set("X-Request-ID", requestID)
+	return upstreamReq, upstreamURL, nil
 }
 
 // writeJSONError sends a JSON error response to the client.

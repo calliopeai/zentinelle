@@ -183,7 +183,7 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 		usage.CacheReadTokens = jsonInt(usageMap, "cache_read_input_tokens")
 		usage.PromptTokens = jsonInt(usageMap, "input_tokens") + usage.CacheWriteTokens + usage.CacheReadTokens
 		usage.CompletionTokens = jsonInt(usageMap, "output_tokens")
-	case "openai", "openrouter", "azure_openai", "vllm", "ollama", "openai_compatible":
+	case "openai", "openrouter", "azure_openai", "vllm", "ollama", "openai_compatible", "mistral", "deepseek":
 		usage.PromptTokens = jsonInt(usageMap, "prompt_tokens")
 		usage.CompletionTokens = jsonInt(usageMap, "completion_tokens")
 		// The Responses API names the same two counts `input_tokens` and
@@ -208,7 +208,7 @@ func parseUsageMap(usageMap map[string]interface{}, provider string) UsageData {
 		usage.CacheReadTokens = jsonInt(usageMap, "cacheReadInputTokens")
 		usage.PromptTokens = jsonInt(usageMap, "inputTokens") + usage.CacheWriteTokens + usage.CacheReadTokens
 		usage.CompletionTokens = jsonInt(usageMap, "outputTokens")
-	case "google":
+	case "google", "vertex":
 		// Gemini bills thinking as output and tool-use prompts as input, and
 		// counts neither in candidatesTokenCount or promptTokenCount.
 		// cachedContentTokenCount is inside promptTokenCount.
