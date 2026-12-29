@@ -69,7 +69,9 @@ if not _allowed:
         "ALLOWED_HOSTS must be set in production "
         "(comma-separated list, e.g. 'zentinelle.example.com,api.example.com')"
     )
-ALLOWED_HOSTS = [h.strip() for h in _allowed.split(",") if h.strip()]
+ALLOWED_HOSTS = append_cluster_internal_hosts(  # noqa: F405
+    [h.strip() for h in _allowed.split(",") if h.strip()]
+)
 
 # On ECS, the load balancer health-checks a task by its own private IP, so the
 # Host header on that request is an address and never the deployment's

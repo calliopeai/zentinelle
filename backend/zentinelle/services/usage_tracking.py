@@ -8,6 +8,7 @@ from typing import Optional
 from django.utils import timezone
 
 from zentinelle.models.usage import UsageMetric
+from zentinelle.services.model_aliases import normalize_model_id
 
 logger = logging.getLogger(__name__)
 MODEL_PRICING_VERSION = 'catalog-2026-12-08'
@@ -77,22 +78,8 @@ def _registry_pricing(model, provider):
     return pricing
 
 
-def resolve_model_pricing(model: str, provider: str = '', at=None):
-    """The price of an exact model ID, or None when the model is unpriced.
-
-    The one pricing resolver: admission, reconciliation, metering, alerts and
-    the dashboards all price through it. The model registry is authoritative;
-    the shipped catalog prices a model the registry has no price for. There is
-    no fuzzy matching: a model ID that is not priced exactly is unpriced, and
-    callers treat that as unknown cost, never as $0.
-
-    Returns {'input', 'output'} in USD per 1M tokens, plus 'long_context' when
-    the provider prices long prompts higher. A published scheduled price is
-    applied once its date is reached.
-    """
-    if not isinstance(model, str) or not model:
-        return None
-    provider = canonical_provider(provider)
+def _lookup_pricing(model: str, provider: str):
+    """Exact-match lookup in the model registry, falling back to the shipped catalog."""
     pricing = None
     try:
         pricing = _registry_pricing(model, provider)
@@ -102,6 +89,33 @@ def resolve_model_pricing(model: str, provider: str = '', at=None):
         logger.warning('Model registry unavailable; pricing %s from the shipped catalog', model)
     if pricing is None:
         pricing = MODEL_PRICING.get(model)
+    return pricing
+
+
+def resolve_model_pricing(model: str, provider: str = '', at=None):
+    """The price of a model ID, or None when the model is unpriced.
+
+    The one pricing resolver: admission, reconciliation, metering, alerts and
+    the dashboards all price through it. The model registry is authoritative;
+    the shipped catalog prices a model the registry has no price for. Exact
+    model IDs are matched first; if absent, canonical provider normalization
+    (Bedrock ARNs/cross-region IDs, OpenRouter/Vertex prefixes, rolling
+    `-latest` aliases) is checked before treating the model as unpriced.
+    There is no fuzzy substring matching: an unpriced model has unknown cost,
+    never $0.
+
+    Returns {'input', 'output'} in USD per 1M tokens, plus 'long_context' when
+    the provider prices long prompts higher. A published scheduled price is
+    applied once its date is reached.
+    """
+    if not isinstance(model, str) or not model:
+        return None
+    provider = canonical_provider(provider)
+    pricing = _lookup_pricing(model, provider)
+    if pricing is None:
+        normalized = normalize_model_id(model, provider)
+        if normalized and normalized != model:
+            pricing = _lookup_pricing(normalized, provider)
     if pricing is None:
         return None
     pricing = {**pricing, 'input': Decimal(str(pricing['input'])), 'output': Decimal(str(pricing['output']))}

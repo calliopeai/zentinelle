@@ -41,11 +41,40 @@ SECRET_KEY = os.environ.get("SECRET_KEY") or "change-me-in-production"
 
 DEBUG = False
 
-ALLOWED_HOSTS = [
+CLUSTER_INTERNAL_HOSTS = (
+    ".svc",
+    ".svc.cluster.local",
+    ".local",
+    ".internal",
+)
+
+
+def append_cluster_internal_hosts(hosts: list[str]) -> list[str]:
+    """Allow in-cluster Kubernetes / ECS service-discovery hostnames (#556).
+
+    Enabled by default unless ``ZENTINELLE_ALLOW_CLUSTER_INTERNAL_HOSTS`` is
+    explicitly set to a falsy value (``0``, ``false``, ``no``, ``off``) or
+    ``ALLOWED_HOSTS`` already contains ``*``.
+    """
+    enabled = (
+        os.environ.get("ZENTINELLE_ALLOW_CLUSTER_INTERNAL_HOSTS", "true")
+        .strip()
+        .lower()
+        not in ("0", "false", "no", "off")
+    )
+    result = list(hosts)
+    if enabled and "*" not in result:
+        for host in CLUSTER_INTERNAL_HOSTS:
+            if host not in result:
+                result.append(host)
+    return result
+
+
+ALLOWED_HOSTS = append_cluster_internal_hosts([
     h.strip()
     for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
-]
+])
 
 ROOT_URLCONF = "config.urls"
 
