@@ -49,17 +49,9 @@ class PolicyChangeSet(models.Model):
 
     def transition(self, status, *, actor='', validation=None):
         """Move through the reviewed rollout state machine."""
-        allowed = {
-            self.Status.DRAFT: {self.Status.VALIDATED, self.Status.REJECTED},
-            self.Status.VALIDATED: {self.Status.STAGED, self.Status.REJECTED},
-            self.Status.STAGED: {self.Status.APPROVED, self.Status.REJECTED},
-            self.Status.APPROVED: {self.Status.PROMOTED, self.Status.REJECTED},
-            self.Status.PROMOTED: {self.Status.ROLLED_BACK},
-            self.Status.ROLLED_BACK: set(),
-            self.Status.REJECTED: set(),
-        }
-        if status not in allowed.get(self.status, set()):
-            raise ValueError(f'Cannot transition policy change from {self.status} to {status}')
+        from zentinelle.services.state_machines import validate_transition
+
+        validate_transition('policy_change_set', self.status, status)
         self.status = status
         if validation is not None:
             self.validation = validation

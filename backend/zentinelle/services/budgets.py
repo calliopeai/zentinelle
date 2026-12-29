@@ -12,6 +12,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from zentinelle.models.budget import BudgetAccount, BudgetCharge
+from zentinelle.services.state_machines import validate_budget_charge_amount
 
 
 def monthly_limit(policy):
@@ -149,6 +150,7 @@ def admit(policies, endpoint, action, context):
                 if not isinstance(request_id, str) or not request_id or len(request_id) > 255:
                     raise ValueError('Hard budget requires a unique request_id')
                 amount = request_upper_bound(context)
+                validate_budget_charge_amount(amount)
                 accounts = []
                 for policy in budgets:
                     account, _ = BudgetAccount.objects.get_or_create(
