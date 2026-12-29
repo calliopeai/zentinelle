@@ -135,6 +135,8 @@ from zentinelle.api.views.delegation import DelegationIssueView
 from zentinelle.api.views.effectiveness import (AgentEffectivenessView,
                                                 FleetEffectivenessView,
                                                 FunctionalAssertionView)
+from zentinelle.api.views.finops_insights import (FinOpsInsightsView,
+                                                  IngestMeteringView)
 from zentinelle.api.views.focus_export import FocusExportView
 from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
@@ -222,6 +224,8 @@ urlpatterns = [
     path('evidence/controls', ControlEvidenceView.as_view(), name='control-evidence'),
     path('budgets/showback', BudgetShowbackView.as_view(), name='budget-showback'),
     path('finops/focus', FocusExportView.as_view(), name='finops-focus-export'),
+    path('finops/insights', FinOpsInsightsView.as_view(), name='finops-insights'),
+    path('finops/metering', IngestMeteringView.as_view(), name='finops-metering'),
     path('effectiveness', FleetEffectivenessView.as_view(), name='fleet-effectiveness'),
     path('effectiveness/assert', FunctionalAssertionView.as_view(), name='functional-assertion'),
     path('agent/<str:agent_id>/effectiveness', AgentEffectivenessView.as_view(), name='agent-effectiveness'),
