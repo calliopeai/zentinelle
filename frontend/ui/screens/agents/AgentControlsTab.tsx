@@ -1,23 +1,42 @@
 import {
   Button,
   ConfirmDialog,
+  DefinitionList,
   EmptyState,
   ErrorState,
+  Field,
+  Input,
   LoadingState,
+  Panel,
   Section,
   StatusBadge,
-  DefinitionList,
-  Panel,
+  Textarea,
 } from "@calliopelabs/ui";
-import { LockIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  LockIcon,
+  PlusIcon,
+  ShieldAlertIcon,
+  XIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+
+import {
+  checkRunawayLoop,
+  type LoopCheckRequest,
+  type LoopCheckResult,
+  type LoopToolCall,
+} from "@/lib/loop-check";
 
 import { SEVERITY_TONE, formatTime, toneOf, words } from "./format";
 
 /** GET /agents/{agent_id}/control (backend/zentinelle/api/views/agent_control.py), as the tab reads it. */
 export interface AgentControlData {
   agent: {
+    agent_id?: string;
+    status?: string;
+    health?: string;
     tools?: unknown[];
     model_routes?: unknown[];
     data_access?: unknown[];
@@ -40,7 +59,12 @@ export interface AgentControlData {
   }[];
 }
 
-export type ControlAction = "suspend" | "revoke" | "emergency_stop";
+export type KillSwitchAction = "suspend" | "revoke" | "emergency_stop";
+export type ControlAction = KillSwitchAction | "contain_tools";
+
+export interface ControlActionPayload {
+  denied_tools?: string[];
+}
 
 export interface AgentControlsTabProps {
   agentName: string;
@@ -53,11 +77,16 @@ export interface AgentControlsTabProps {
    * POST /agents/{agent_id}/control. Reject with the server's message (an
    * organization that requires approval for control actions answers 403).
    */
-  onAction: (action: ControlAction) => Promise<void>;
+  onAction: (
+    action: ControlAction,
+    payload?: ControlActionPayload,
+  ) => Promise<void>;
+  /** POST /observability/loop-check. Defaults to REST client. */
+  onLoopCheck?: (request: LoopCheckRequest) => Promise<LoopCheckResult>;
 }
 
-/** The stop actions, named under `agents.controls.actions`; destructive ones are red. */
-const ACTIONS: Record<ControlAction, { destructive: boolean }> = {
+/** The stop/kill-switch actions, named under `agents.controls.actions`; destructive ones are red. */
+const KILL_SWITCH_ACTIONS: Record<KillSwitchAction, { destructive: boolean }> = {
   suspend: { destructive: false },
   revoke: { destructive: true },
   emergency_stop: { destructive: true },
@@ -65,6 +94,32 @@ const ACTIONS: Record<ControlAction, { destructive: boolean }> = {
 
 function show(value: unknown) {
   return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function normalizeTools(values: unknown[] | undefined): string[] {
+  if (!values?.length) return [];
+  return Array.from(
+    new Set(
+      values
+        .map((v) => (typeof v === "string" ? v.trim() : show(v).trim()))
+        .filter(Boolean),
+    ),
+  );
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
+function statusTone(status: string | undefined): "ok" | "warn" | "error" | "muted" {
+  const lower = (status ?? "").toLowerCase();
+  if (lower === "active" || lower === "online") return "ok";
+  if (lower === "suspended" || lower === "quarantined") return "warn";
+  if (lower === "terminated" || lower === "revoked") return "error";
+  return "muted";
 }
 
 function Values({
@@ -90,9 +145,21 @@ function Values({
   );
 }
 
+function buildSampleLoopCalls(tools: readonly string[]): LoopToolCall[] {
+  const primary = tools[0] || "search_kb";
+  const now = Date.now();
+  return Array.from({ length: 5 }, (_, idx) => ({
+    tool: primary,
+    args: { query: "status check" },
+    status: idx >= 2 ? "error" : "ok",
+    timestamp: new Date(now - (5 - idx) * 4000).toISOString(),
+  }));
+}
+
 /**
  * Controls (admin): the authority the agent registered (tools, model
- * routes, data access, budget), what is contained, and the stop actions.
+ * routes, data access, budget), interactive tool containment (`contain_tools`),
+ * kill-switch actions (QUARANTINE / REVOKE_KEY / STOP), and runaway loop check.
  */
 export function AgentControlsTab({
   agentName,
@@ -101,9 +168,41 @@ export function AgentControlsTab({
   error,
   onRetry,
   onAction,
+  onLoopCheck = checkRunawayLoop,
 }: AgentControlsTabProps) {
   const t = useTranslations("agents.controls");
-  const [pending, setPending] = React.useState<ControlAction | null>(null);
+  const [pending, setPending] = React.useState<KillSwitchAction | null>(null);
+
+  const savedDenied = React.useMemo(
+    () => normalizeTools(data?.agent.containment?.denied_tools),
+    [data?.agent.containment?.denied_tools],
+  );
+  const registeredTools = React.useMemo(
+    () => normalizeTools(data?.agent.tools),
+    [data?.agent.tools],
+  );
+
+  const [draftDenied, setDraftDenied] = React.useState<string[] | null>(null);
+  const deniedTools = draftDenied ?? savedDenied;
+  const [customToolInput, setCustomToolInput] = React.useState("");
+  const [applyingContainment, setApplyingContainment] = React.useState(false);
+  const [containmentError, setContainmentError] = React.useState<string | null>(
+    null,
+  );
+  const [containmentSaved, setContainmentSaved] = React.useState(false);
+
+  const [loopInput, setLoopInput] = React.useState(() =>
+    JSON.stringify(buildSampleLoopCalls(registeredTools), null, 2),
+  );
+  const [loopInputError, setLoopInputError] = React.useState<string | null>(
+    null,
+  );
+  const [loopRunning, setLoopRunning] = React.useState(false);
+  const [loopResult, setLoopResult] = React.useState<LoopCheckResult | null>(
+    null,
+  );
+  const [loopError, setLoopError] = React.useState<string | null>(null);
+
   if (state === "loading")
     return <LoadingState label={t("loading")} variant="page" />;
   if (state === "denied")
@@ -121,24 +220,125 @@ export function AgentControlsTab({
   const budget =
     agent.budget && Object.keys(agent.budget).length ? agent.budget : null;
   const none = t("noneRegistered");
+  const containmentDirty = !sameList(deniedTools, savedDenied);
+
+  const toggleDeniedTool = (tool: string) => {
+    setContainmentSaved(false);
+    setContainmentError(null);
+    setDraftDenied((prev) => {
+      const current = prev ?? savedDenied;
+      return current.includes(tool)
+        ? current.filter((item) => item !== tool)
+        : [...current, tool].sort();
+    });
+  };
+
+  const addCustomTools = () => {
+    const parsed = customToolInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!parsed.length) return;
+    setContainmentSaved(false);
+    setContainmentError(null);
+    setDraftDenied((prev) =>
+      Array.from(new Set([...(prev ?? savedDenied), ...parsed])).sort(),
+    );
+    setCustomToolInput("");
+  };
+
+  const applyContainment = async (toolsToDeny: string[] = deniedTools) => {
+    setApplyingContainment(true);
+    setContainmentError(null);
+    setContainmentSaved(false);
+    try {
+      await onAction("contain_tools", {
+        denied_tools: [...toolsToDeny].sort(),
+      });
+      setDraftDenied([...toolsToDeny].sort());
+      setContainmentSaved(true);
+    } catch (failure) {
+      setContainmentError(
+        failure instanceof Error ? failure.message : String(failure),
+      );
+    } finally {
+      setApplyingContainment(false);
+    }
+  };
+
+  const runLoopCheck = async () => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(loopInput || "[]");
+    } catch {
+      setLoopInputError(t("loopCheck.invalidJson"));
+      return;
+    }
+    if (
+      !Array.isArray(parsed) ||
+      parsed.some((item) => !item || typeof item !== "object")
+    ) {
+      setLoopInputError(t("loopCheck.invalidJson"));
+      return;
+    }
+    setLoopInputError(null);
+    setLoopError(null);
+    setLoopRunning(true);
+    try {
+      const result = await onLoopCheck({
+        tool_calls: parsed as LoopToolCall[],
+      });
+      setLoopResult(result);
+    } catch (failure) {
+      setLoopError(
+        failure instanceof Error ? failure.message : String(failure),
+      );
+    } finally {
+      setLoopRunning(false);
+    }
+  };
+
+  const offendingTools = loopResult
+    ? Array.from(
+        new Set(
+          loopResult.signals.flatMap((sig) => [
+            ...(sig.tool ? [sig.tool] : []),
+            ...(sig.tools ?? []),
+          ]),
+        ),
+      )
+    : [];
+
   return (
     <>
       <Section
         title={t("authority.title")}
         description={t("authority.description")}
         action={
-          <>
-            {(Object.keys(ACTIONS) as ControlAction[]).map((key) => (
-              <Button
-                key={key}
-                size="sm"
-                variant={ACTIONS[key].destructive ? "destructive" : "outline"}
-                onClick={() => setPending(key)}
-              >
-                {t(`actions.${key}.label`)}
-              </Button>
-            ))}
-          </>
+          <div className="flex flex-wrap items-center gap-2">
+            {agent.status && (
+              <StatusBadge tone={statusTone(agent.status)}>
+                {words(agent.status)}
+              </StatusBadge>
+            )}
+            {(Object.keys(KILL_SWITCH_ACTIONS) as KillSwitchAction[]).map(
+              (key) => (
+                <Button
+                  key={key}
+                  size="sm"
+                  variant={
+                    KILL_SWITCH_ACTIONS[key].destructive
+                      ? "destructive"
+                      : "outline"
+                  }
+                  onClick={() => setPending(key)}
+                  title={t(`actions.${key}.code`)}
+                >
+                  {t(`actions.${key}.label`)}
+                </Button>
+              ),
+            )}
+          </div>
         }
       >
         <div className="grid gap-4 md:grid-cols-2">
@@ -178,6 +378,281 @@ export function AgentControlsTab({
           </Panel>
         </div>
       </Section>
+
+      <Section
+        title={t("containment.title")}
+        description={t("containment.description")}
+      >
+        <Panel>
+          <div className="flex flex-col gap-4">
+            {registeredTools.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("containment.allowedLabel")} / {t("containment.deniedLabel")}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {registeredTools.map((tool) => {
+                    const denied = deniedTools.includes(tool);
+                    return (
+                      <Button
+                        key={tool}
+                        type="button"
+                        size="sm"
+                        variant={denied ? "destructive" : "outline"}
+                        aria-pressed={denied}
+                        aria-label={t("containment.toggleTool", { tool })}
+                        onClick={() => toggleDeniedTool(tool)}
+                      >
+                        <span className="font-mono text-xs">{tool}</span>
+                        <span className="text-[10px] opacity-80">
+                          {denied ? "DENY" : "ALLOW"}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-end gap-2">
+              <Field
+                label={t("containment.customLabel")}
+                className="min-w-60 flex-1"
+              >
+                <Input
+                  placeholder={t("containment.customPlaceholder")}
+                  value={customToolInput}
+                  onChange={(e) => setCustomToolInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomTools();
+                    }
+                  }}
+                />
+              </Field>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={addCustomTools}
+              >
+                <PlusIcon className="size-3.5" aria-hidden />
+                {t("containment.addButton")}
+              </Button>
+            </div>
+
+            {deniedTools.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {deniedTools.map((tool) => (
+                  <span
+                    key={tool}
+                    className="inline-flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-xs text-destructive"
+                  >
+                    {tool}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${tool}`}
+                      onClick={() => toggleDeniedTool(tool)}
+                      className="rounded hover:bg-destructive/20"
+                    >
+                      <XIcon className="size-3" aria-hidden />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {containmentError && (
+              <p className="text-sm text-destructive" role="alert">
+                {containmentError}
+              </p>
+            )}
+            {containmentSaved && (
+              <p className="text-sm text-muted-foreground" role="status">
+                {t("containment.savedNote")}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={applyingContainment || !containmentDirty}
+                onClick={() => void applyContainment(deniedTools)}
+              >
+                <ShieldAlertIcon className="size-3.5" aria-hidden />
+                {applyingContainment
+                  ? t("containment.applying")
+                  : t("containment.applyButton")}
+              </Button>
+              {deniedTools.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={applyingContainment}
+                  onClick={() => {
+                    setDraftDenied([]);
+                    setContainmentSaved(false);
+                  }}
+                >
+                  {t("containment.clearButton")}
+                </Button>
+              )}
+              {!containmentDirty && (
+                <span className="text-xs text-muted-foreground">
+                  {t("containment.noChanges")}
+                </span>
+              )}
+            </div>
+          </div>
+        </Panel>
+      </Section>
+
+      <Section
+        title={t("loopCheck.title")}
+        description={t("loopCheck.description")}
+      >
+        <Panel>
+          <div className="flex flex-col gap-4">
+            <Field
+              label={t("loopCheck.inputLabel")}
+              error={loopInputError ?? undefined}
+            >
+              <Textarea
+                rows={5}
+                className="min-h-24 py-2 font-mono text-xs"
+                value={loopInput}
+                onChange={(e) => setLoopInput(e.target.value)}
+              />
+            </Field>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={loopRunning}
+                onClick={() => void runLoopCheck()}
+              >
+                <ActivityIcon className="size-3.5" aria-hidden />
+                {loopRunning
+                  ? t("loopCheck.running")
+                  : t("loopCheck.runButton")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setLoopInput(
+                    JSON.stringify(
+                      buildSampleLoopCalls(registeredTools),
+                      null,
+                      2,
+                    ),
+                  );
+                  setLoopInputError(null);
+                }}
+              >
+                {t("loopCheck.loadSample")}
+              </Button>
+            </div>
+
+            {loopError && (
+              <p className="text-sm text-destructive" role="alert">
+                {loopError}
+              </p>
+            )}
+
+            {loopResult && (
+              <div
+                className="flex flex-col gap-3 rounded-md border bg-muted/20 p-3"
+                aria-live="polite"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge tone={loopResult.is_loop ? "error" : "ok"}>
+                      {loopResult.is_loop
+                        ? t("loopCheck.loopDetected")
+                        : t("loopCheck.noLoop")}
+                    </StatusBadge>
+                    <span className="text-xs text-muted-foreground">
+                      {t("loopCheck.recommendedAction")}:{" "}
+                      <strong className="font-mono text-foreground">
+                        {loopResult.recommended_action}
+                      </strong>
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {t("loopCheck.totalCalls")}:{" "}
+                      <strong className="font-mono text-foreground">
+                        {loopResult.total_calls}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {loopResult.recommended_action === "contain" &&
+                      offendingTools.length > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={applyingContainment}
+                          onClick={() =>
+                            void applyContainment(
+                              Array.from(
+                                new Set([...deniedTools, ...offendingTools]),
+                              ),
+                            )
+                          }
+                        >
+                          {t("loopCheck.escalateContain")}
+                        </Button>
+                      )}
+                    {loopResult.recommended_action === "stop" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => setPending("emergency_stop")}
+                      >
+                        {t("loopCheck.escalateStop")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {loopResult.signals.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("loopCheck.noSignals")}
+                  </p>
+                ) : (
+                  <ul className="flex flex-col divide-y rounded-md border bg-background">
+                    {loopResult.signals.map((sig, idx) => (
+                      <li
+                        key={`${sig.type}-${idx}`}
+                        className="flex flex-col gap-0.5 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <StatusBadge tone="warn">{sig.type}</StatusBadge>
+                          {sig.tool && (
+                            <span className="font-mono font-medium">
+                              {sig.tool}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-muted-foreground">
+                          {sig.detail}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </Panel>
+      </Section>
+
       <Section title={t("incidents.title")}>
         {data.incidents?.length ? (
           <ul className="divide-y rounded-lg border">
@@ -238,7 +713,9 @@ export function AgentControlsTab({
         }
         description={pending ? t(`actions.${pending}.description`) : undefined}
         confirmLabel={pending ? t(`actions.${pending}.label`) : undefined}
-        destructive={pending ? ACTIONS[pending].destructive : undefined}
+        destructive={
+          pending ? KILL_SWITCH_ACTIONS[pending].destructive : undefined
+        }
         onConfirm={async () => {
           if (pending) await onAction(pending);
         }}

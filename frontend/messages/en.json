@@ -1169,19 +1169,60 @@
       "actions": {
         "suspend": {
           "label": "Suspend",
+          "code": "QUARANTINE",
           "title": "Suspend {name}?",
-          "description": "The agent's calls are refused until an operator activates it again. Astrolift AI cannot undo an administrator's suspension."
+          "description": "Quarantines the agent: its calls are refused until an operator activates it again. Astrolift AI cannot undo an administrator's suspension."
         },
         "revoke": {
           "label": "Revoke key",
+          "code": "REVOKE_KEY",
           "title": "Revoke {name}'s API key?",
           "description": "The agent is terminated and its key stops working now. It must be registered again, with a new key, to return."
         },
         "emergency_stop": {
           "label": "Emergency stop",
+          "code": "STOP",
           "title": "Emergency stop {name}?",
           "description": "Terminates the agent and revokes its key at once, and records the stop as an emergency in the audit log."
+        },
+        "contain_tools": {
+          "label": "Apply tool containment",
+          "code": "CONTAIN_TOOLS",
+          "title": "Update tool containment for {name}?",
+          "description": "Updates the agent's denied tool list immediately via POST /agents/{agent_id}/control."
         }
+      },
+      "containment": {
+        "title": "Tool containment (contain_tools)",
+        "description": "Toggle registered tools or add custom tool names to deny. Unchecked tools remain allowed.",
+        "allowedLabel": "Allowed tools",
+        "deniedLabel": "Denied tools",
+        "customPlaceholder": "Add tool name(s), comma-separated (e.g. shell_exec, db_drop)",
+        "customLabel": "Custom denied tool names",
+        "addButton": "Add",
+        "applyButton": "Apply tool containment",
+        "applying": "Applying…",
+        "clearButton": "Clear all",
+        "noChanges": "Containment matches saved state",
+        "savedNote": "Tool containment updated.",
+        "toggleTool": "Toggle containment for {tool}"
+      },
+      "loopCheck": {
+        "title": "Runaway loop check",
+        "description": "Evaluate recent tool calls for identical repeats, ping-pong cycles, error streaks, or velocity bursts.",
+        "inputLabel": "Tool calls JSON",
+        "runButton": "Run loop check",
+        "running": "Checking…",
+        "loadSample": "Load sample loop",
+        "invalidJson": "Tool calls must be a valid JSON array of tool call objects.",
+        "loopDetected": "Loop detected",
+        "noLoop": "No loop detected",
+        "recommendedAction": "Recommended action",
+        "totalCalls": "Calls analyzed",
+        "signalsHeading": "Detected signals",
+        "noSignals": "No runaway loop signals detected across the inspected calls.",
+        "escalateContain": "Contain offending tools",
+        "escalateStop": "Emergency stop agent"
       }
     },
     "policies": {
@@ -1716,7 +1757,39 @@
         "waterfallHeading": "Span waterfall",
         "attributesHeading": "Telemetry attributes",
         "noAttributes": "No telemetry attributes recorded for this span.",
-        "offset": "+{ms} offset"
+        "offset": "+{ms} offset",
+        "close": "Close inspector"
+      },
+      "inspector": {
+        "tabsLabel": "Trace and session inspector",
+        "waterfallTab": "Trace waterfall",
+        "evidenceTab": "Session evidence",
+        "recentSessions": "Recent sessions"
+      },
+      "evidence": {
+        "title": "Retained session evidence",
+        "loading": "Loading session evidence…",
+        "noSession": "This trace does not include a correlated session ID.",
+        "digestLabel": "SHA-256 evidence digest",
+        "copyDigest": "Copy digest",
+        "copiedDigest": "Digest copied",
+        "copyJson": "Copy JSON",
+        "copiedJson": "JSON copied",
+        "downloadJson": "Download JSON",
+        "harness": "OpenInference harness",
+        "schema": "Schema",
+        "outcome": "Task outcome",
+        "tokens": "Total tokens",
+        "cost": "Total cost",
+        "models": "Models used",
+        "tools": "Tools invoked",
+        "decisions": "Policy decisions",
+        "allowed": "{count} allowed",
+        "denied": "{count} denied",
+        "ask": "{count} ask",
+        "timelineHeading": "Correlated evidence timeline",
+        "emptyTimeline": "No correlated timeline events recorded for this session.",
+        "none": "None"
       }
     },
     "audit": {
@@ -2266,6 +2339,42 @@
       "cancel": "Cancel",
       "blank": "Blank",
       "fromADocument": "From a document"
+    },
+    "shadowSimulator": {
+      "title": "Shadow simulator & GitOps preview",
+      "description": "Test this draft policy against sample or historical scenarios and preview Policy-as-Code diff before saving.",
+      "tabsLabel": "Shadow simulator and GitOps preview",
+      "simulateTab": "Shadow simulator",
+      "gitopsTab": "GitOps diff & export",
+      "scenariosLabel": "Test scenarios (JSON)",
+      "scenariosHint": "Array of scenario objects with action, context, and optional agent_type.",
+      "invalidScenarios": "Scenarios must be a valid JSON array of objects with an action field.",
+      "runSimulation": "Run shadow simulation",
+      "runningSimulation": "Simulating…",
+      "addSamplePrompt": "Add LLM call",
+      "addSampleTool": "Add tool call",
+      "addSamplePii": "Add PII redaction",
+      "totalScenarios": "Scenarios",
+      "changedDecisions": "Changed",
+      "newlyBlocked": "Newly blocked",
+      "newlyAllowed": "Newly allowed",
+      "warningsDelta": "Audit / redact warnings",
+      "beforeLabel": "Current",
+      "afterLabel": "Draft",
+      "changedBadge": "Delta",
+      "unchangedBadge": "Unchanged",
+      "previewDiff": "Preview GitOps diff",
+      "previewingDiff": "Computing diff…",
+      "exportTenant": "Export tenant manifest",
+      "exportingTenant": "Exporting…",
+      "copyManifest": "Copy manifest",
+      "copiedManifest": "Copied",
+      "downloadManifest": "Download",
+      "created": "Create",
+      "updated": "Update",
+      "unchanged": "Unchanged",
+      "orphans": "Orphan",
+      "noDiffYet": "Run GitOps diff to compare this draft against active tenant policies."
     },
     "policyHierarchyScreen": {
       "couldNotLoadTheHierarchy": "Could not load the hierarchy",

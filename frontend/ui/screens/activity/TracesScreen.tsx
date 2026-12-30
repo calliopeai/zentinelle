@@ -2,19 +2,19 @@ import {
   Button,
   DataTable,
   DefinitionList,
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
   PageFrame,
   StatusBadge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   type Column,
 } from "@calliopelabs/ui";
-import { GitBranchIcon, RefreshCwIcon } from "lucide-react";
+import { GitBranchIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import type { SessionEvidence, SessionSummary } from "@/lib/sessions";
 import type { TraceDetail, TraceSpan, TraceSummary } from "@/lib/traces";
 
 import { FilterSelect } from "../../shared/FilterSelect";
@@ -24,6 +24,7 @@ import {
   type ListSource,
 } from "../../shared/list-controller";
 import { activityCrumb } from "./nav";
+import { SessionEvidenceInspector } from "./SessionEvidenceInspector";
 
 export interface TraceFilters {
   windowHours: number;
@@ -47,6 +48,13 @@ export interface TracesScreenProps {
   detailLoading?: boolean;
   detailError?: string;
   onSelectTrace: (traceId: string | null) => void;
+  /** Optional retained sessions from GET /api/zentinelle/v1/sessions (#500). */
+  sessions?: readonly SessionSummary[];
+  selectedSessionId?: string | null;
+  sessionEvidence?: SessionEvidence | null;
+  sessionEvidenceLoading?: boolean;
+  sessionEvidenceError?: string;
+  onSelectSession?: (sessionId: string | null) => void;
 }
 
 interface OrderedSpanRow {
@@ -209,21 +217,32 @@ const columns = (
   },
 ];
 
-function TraceWaterfallDrawer({
+function TraceInspectorPane({
   traceId,
   detail,
   loading,
   error,
+  sessionId,
+  sessionEvidence,
+  sessionEvidenceLoading,
+  sessionEvidenceError,
   onClose,
 }: {
   traceId: string | null;
   detail: TraceDetail | null;
   loading?: boolean;
   error?: string;
+  sessionId: string | null;
+  sessionEvidence?: SessionEvidence | null;
+  sessionEvidenceLoading?: boolean;
+  sessionEvidenceError?: string;
   onClose: () => void;
 }) {
   const t = useTranslations("activity.traces");
   const [activeSpanId, setActiveSpanId] = React.useState<string | null>(null);
+  const [tab, setTab] = React.useState<"waterfall" | "evidence">(
+    traceId ? "waterfall" : "evidence",
+  );
 
   const tree = React.useMemo(
     () => (detail ? buildSpanTree(detail.spans) : []),
@@ -244,223 +263,273 @@ function TraceWaterfallDrawer({
   }, [detail, activeSpanId]);
 
   const totalMs = Math.max(detail?.total_duration_ms ?? 0, 1);
+  const effectiveSessionId = detail?.session_id || sessionId || null;
 
   return (
-    <Drawer open={traceId !== null} onOpenChange={(open) => !open && onClose()}>
-      <DrawerContent className="sm:max-w-2xl">
-        <DrawerHeader>
-          <DrawerTitle className="break-words">{t("drawer.title")}</DrawerTitle>
-          <DrawerDescription>
+    <aside
+      aria-label={t("inspector.tabsLabel")}
+      className="flex min-w-0 flex-col rounded-lg border bg-card"
+    >
+      <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold break-words">
+            {tab === "evidence" && !traceId
+              ? t("evidence.title")
+              : t("drawer.title")}
+          </h2>
+          <p className="text-xs text-muted-foreground">
             {detail
               ? t("drawer.description", {
                   count: detail.span_count,
                   duration: formatDurationMs(detail.total_duration_ms),
                 })
-              : (traceId ?? "")}
-          </DrawerDescription>
-        </DrawerHeader>
-        <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-6">
-          {loading && (
-            <p className="text-sm text-muted-foreground">
-              {t("drawer.loading")}
-            </p>
-          )}
-          {!loading && error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
-          {!loading && !error && detail && (
-            <>
-              <DefinitionList
-                columns={2}
-                items={[
-                  {
-                    term: t("drawer.traceId"),
-                    description: (
-                      <span className="break-all font-mono text-xs">
-                        {detail.trace_id}
-                      </span>
-                    ),
-                  },
-                  {
-                    term: t("drawer.agentId"),
-                    description: (
-                      <span className="font-mono text-xs">
-                        {detail.agent_id || "–"}
-                      </span>
-                    ),
-                  },
-                  {
-                    term: t("drawer.sessionId"),
-                    description: detail.session_id ? (
-                      <span className="break-all font-mono text-xs">
-                        {detail.session_id}
-                      </span>
-                    ) : null,
-                  },
-                  {
-                    term: t("drawer.totalDuration"),
-                    description: (
-                      <span className="font-mono text-xs">
-                        {formatDurationMs(detail.total_duration_ms)}
-                      </span>
-                    ),
-                  },
-                ]}
-              />
-
-              <section aria-label={t("drawer.waterfallHeading")}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t("drawer.waterfallHeading")}
-                </h3>
-                <div className="flex flex-col divide-y rounded-md border">
-                  {tree.map(({ span, depth }) => {
-                    const kind = spanStatusKind(span.status);
-                    const leftPct = Math.min(
-                      98,
-                      Math.max(0, (span.offset_ms / totalMs) * 100),
-                    );
-                    const widthPct = Math.min(
-                      100 - leftPct,
-                      Math.max(2, (span.duration_ms / totalMs) * 100),
-                    );
-                    const isSelected = span.span_id === activeSpan?.span_id;
-                    const pills = highlightAttributes(
-                      span.telemetry_attributes ?? {},
-                    ).slice(0, 3);
-
-                    return (
-                      <button
-                        key={
-                          span.span_id || `${span.span_name}-${span.offset_ms}`
-                        }
-                        type="button"
-                        onClick={() => setActiveSpanId(span.span_id)}
-                        className={`flex flex-col gap-1.5 px-3 py-2 text-left transition-colors hover:bg-muted/50 ${
-                          isSelected ? "bg-muted/70" : ""
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div
-                            className="flex min-w-0 items-center gap-2"
-                            style={{ paddingLeft: `${depth * 16}px` }}
-                          >
-                            {depth > 0 && (
-                              <span
-                                className="text-xs text-muted-foreground"
-                                aria-hidden
-                              >
-                                ↳
-                              </span>
-                            )}
-                            <span className="truncate font-mono text-xs font-medium">
-                              {span.span_name}
-                            </span>
-                            <StatusBadge
-                              tone={
-                                kind === "error"
-                                  ? "error"
-                                  : kind === "ok"
-                                    ? "ok"
-                                    : "muted"
-                              }
-                            >
-                              {t(`status.${kind}`)}
-                            </StatusBadge>
-                          </div>
-                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                            {formatDurationMs(span.duration_ms)}
-                          </span>
-                        </div>
-
-                        <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={`absolute top-0 h-full rounded-full ${
-                              kind === "error" ? "bg-destructive" : "bg-primary"
-                            }`}
-                            style={{
-                              left: `${leftPct}%`,
-                              width: `${widthPct}%`,
-                            }}
-                          />
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground">
-                          <span className="font-mono">
-                            {t("drawer.offset", {
-                              ms: formatDurationMs(span.offset_ms),
-                            })}
-                          </span>
-                          {pills.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {pills.map(([k, v]) => (
-                                <span
-                                  key={k}
-                                  className="rounded bg-background px-1.5 py-0.5 font-mono text-[10px] ring-1 ring-border"
-                                >
-                                  {k}={v}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {activeSpan && (
-                <section aria-label={t("drawer.attributesHeading")}>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {t("drawer.attributesHeading")} ·{" "}
-                    <span className="font-mono normal-case text-foreground">
-                      {activeSpan.span_name}
-                    </span>
-                  </h3>
-                  {Object.keys(activeSpan.telemetry_attributes ?? {}).length ===
-                  0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t("drawer.noAttributes")}
-                    </p>
-                  ) : (
-                    <div className="rounded-md border bg-muted/30 p-3">
-                      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {Object.entries(activeSpan.telemetry_attributes).map(
-                          ([key, value]) => (
-                            <div
-                              key={key}
-                              className="flex flex-col gap-0.5 break-all"
-                            >
-                              <dt className="font-mono text-[11px] text-muted-foreground">
-                                {key}
-                              </dt>
-                              <dd className="font-mono text-xs text-foreground">
-                                {typeof value === "object"
-                                  ? JSON.stringify(value)
-                                  : String(value)}
-                              </dd>
-                            </div>
-                          ),
-                        )}
-                      </dl>
-                    </div>
-                  )}
-                </section>
-              )}
-            </>
-          )}
+              : (traceId ?? effectiveSessionId ?? "")}
+          </p>
         </div>
-      </DrawerContent>
-    </Drawer>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          aria-label={t("drawer.close")}
+          onClick={onClose}
+        >
+          <XIcon className="size-4" aria-hidden />
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-4 overflow-y-auto p-4">
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as "waterfall" | "evidence")}
+        >
+          <TabsList aria-label={t("inspector.tabsLabel")}>
+            {traceId && (
+              <TabsTrigger value="waterfall">
+                {t("inspector.waterfallTab")}
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="evidence">
+              {t("inspector.evidenceTab")}
+            </TabsTrigger>
+          </TabsList>
+
+          {traceId && (
+            <TabsContent value="waterfall" className="mt-4 flex flex-col gap-4">
+              {loading && (
+                <p className="text-sm text-muted-foreground">
+                  {t("drawer.loading")}
+                </p>
+              )}
+              {!loading && error && (
+                <p className="text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              )}
+              {!loading && !error && detail && (
+                <>
+                  <DefinitionList
+                    columns={2}
+                    items={[
+                      {
+                        term: t("drawer.traceId"),
+                        description: (
+                          <span className="break-all font-mono text-xs">
+                            {detail.trace_id}
+                          </span>
+                        ),
+                      },
+                      {
+                        term: t("drawer.agentId"),
+                        description: (
+                          <span className="font-mono text-xs">
+                            {detail.agent_id || "–"}
+                          </span>
+                        ),
+                      },
+                      {
+                        term: t("drawer.sessionId"),
+                        description: detail.session_id ? (
+                          <span className="break-all font-mono text-xs">
+                            {detail.session_id}
+                          </span>
+                        ) : null,
+                      },
+                      {
+                        term: t("drawer.totalDuration"),
+                        description: (
+                          <span className="font-mono text-xs">
+                            {formatDurationMs(detail.total_duration_ms)}
+                          </span>
+                        ),
+                      },
+                    ]}
+                  />
+
+                  <section aria-label={t("drawer.waterfallHeading")}>
+                    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {t("drawer.waterfallHeading")}
+                    </h3>
+                    <div className="flex flex-col divide-y rounded-md border">
+                      {tree.map(({ span, depth }) => {
+                        const kind = spanStatusKind(span.status);
+                        const leftPct = Math.min(
+                          98,
+                          Math.max(0, (span.offset_ms / totalMs) * 100),
+                        );
+                        const widthPct = Math.min(
+                          100 - leftPct,
+                          Math.max(2, (span.duration_ms / totalMs) * 100),
+                        );
+                        const isSelected = span.span_id === activeSpan?.span_id;
+                        const pills = highlightAttributes(
+                          span.telemetry_attributes ?? {},
+                        ).slice(0, 3);
+
+                        return (
+                          <button
+                            key={
+                              span.span_id ||
+                              `${span.span_name}-${span.offset_ms}`
+                            }
+                            type="button"
+                            onClick={() => setActiveSpanId(span.span_id)}
+                            className={`flex flex-col gap-1.5 px-3 py-2 text-left transition-colors hover:bg-muted/50 ${
+                              isSelected ? "bg-muted/70" : ""
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div
+                                className="flex min-w-0 items-center gap-2"
+                                style={{ paddingLeft: `${depth * 16}px` }}
+                              >
+                                {depth > 0 && (
+                                  <span
+                                    className="text-xs text-muted-foreground"
+                                    aria-hidden
+                                  >
+                                    ↳
+                                  </span>
+                                )}
+                                <span className="truncate font-mono text-xs font-medium">
+                                  {span.span_name}
+                                </span>
+                                <StatusBadge
+                                  tone={
+                                    kind === "error"
+                                      ? "error"
+                                      : kind === "ok"
+                                        ? "ok"
+                                        : "muted"
+                                  }
+                                >
+                                  {t(`status.${kind}`)}
+                                </StatusBadge>
+                              </div>
+                              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                                {formatDurationMs(span.duration_ms)}
+                              </span>
+                            </div>
+
+                            <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className={`absolute top-0 h-full rounded-full ${
+                                  kind === "error"
+                                    ? "bg-destructive"
+                                    : "bg-primary"
+                                }`}
+                                style={{
+                                  left: `${leftPct}%`,
+                                  width: `${widthPct}%`,
+                                }}
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground">
+                              <span className="font-mono">
+                                {t("drawer.offset", {
+                                  ms: formatDurationMs(span.offset_ms),
+                                })}
+                              </span>
+                              {pills.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {pills.map(([k, v]) => (
+                                    <span
+                                      key={k}
+                                      className="rounded bg-background px-1.5 py-0.5 font-mono text-[10px] ring-1 ring-border"
+                                    >
+                                      {k}={v}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {activeSpan && (
+                    <section aria-label={t("drawer.attributesHeading")}>
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {t("drawer.attributesHeading")} ·{" "}
+                        <span className="font-mono normal-case text-foreground">
+                          {activeSpan.span_name}
+                        </span>
+                      </h3>
+                      {Object.keys(activeSpan.telemetry_attributes ?? {})
+                        .length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("drawer.noAttributes")}
+                        </p>
+                      ) : (
+                        <div className="rounded-md border bg-muted/30 p-3">
+                          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {Object.entries(
+                              activeSpan.telemetry_attributes,
+                            ).map(([key, value]) => (
+                              <div
+                                key={key}
+                                className="flex flex-col gap-0.5 break-all"
+                              >
+                                <dt className="font-mono text-[11px] text-muted-foreground">
+                                  {key}
+                                </dt>
+                                <dd className="font-mono text-xs text-foreground">
+                                  {typeof value === "object"
+                                    ? JSON.stringify(value)
+                                    : String(value)}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+                      )}
+                    </section>
+                  )}
+                </>
+              )}
+            </TabsContent>
+          )}
+
+          <TabsContent value="evidence" className="mt-4">
+            <SessionEvidenceInspector
+              sessionId={effectiveSessionId}
+              evidence={sessionEvidence ?? null}
+              loading={sessionEvidenceLoading}
+              error={sessionEvidenceError}
+            />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </aside>
   );
 }
 
 /**
- * Activity > Traces: tenant-scoped OTLP trace list with an inline span
- * waterfall drawer showing parent->child spans, scaled duration bars,
- * status badges, and GenAI/OpenInference telemetry attributes.
+ * Activity > Traces: tenant-scoped OTLP trace list with a responsive
+ * split-pane inspector combining the span waterfall and inline #500
+ * Retained Session Evidence.
  */
 export function TracesScreen({
   traces,
@@ -472,6 +541,12 @@ export function TracesScreen({
   detailLoading,
   detailError,
   onSelectTrace,
+  sessions = [],
+  selectedSessionId = null,
+  sessionEvidence = null,
+  sessionEvidenceLoading = false,
+  sessionEvidenceError = "",
+  onSelectSession,
 }: TracesScreenProps) {
   const t = useTranslations("activity.traces");
   const isFiltered = Boolean(
@@ -498,6 +573,8 @@ export function TracesScreen({
     [t],
   );
 
+  const inspectorOpen = selectedTraceId !== null || selectedSessionId !== null;
+
   return (
     <PageFrame
       crumbs={[activityCrumb("traces")]}
@@ -510,74 +587,121 @@ export function TracesScreen({
         </Button>
       }
     >
-      <DataTable
-        label={t("tableLabel")}
-        controller={controller}
-        columns={columns(t)}
-        getRowId={(row) => row.trace_id}
-        onRowActivate={(row) => onSelectTrace(row.trace_id)}
-        rowLabel={(row) =>
-          t("rowLabel", {
-            name: row.root_span_name,
-            agent: row.agent_id || "unknown",
-            time: formatDateTime(row.started_at),
-          })
-        }
-        empty={{
-          icon: <GitBranchIcon className="size-5" aria-hidden />,
-          title: t("empty.title"),
-          description: t("empty.description"),
-          actionHref: "/agents",
-          actionLabel: t("empty.action"),
-        }}
-        emptyFiltered={{
-          title: t("emptyFiltered.title"),
-          description: t("emptyFiltered.description"),
-        }}
-        toolbar={
-          <>
-            <FilterSelect
-              label={t("filters.window")}
-              value={String(filters.windowHours)}
-              options={windowOptions}
-              onChange={(value) =>
-                onFiltersChange({
-                  ...filters,
-                  windowHours: Number(value) || 24,
-                })
-              }
-            />
-            <input
-              type="search"
-              aria-label={t("filters.agentLabel")}
-              placeholder={t("filters.agentPlaceholder")}
-              value={filters.agentId}
-              onChange={(e) =>
-                onFiltersChange({ ...filters, agentId: e.target.value })
-              }
-              className="h-8 rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <input
-              type="search"
-              aria-label={t("filters.sessionLabel")}
-              placeholder={t("filters.sessionPlaceholder")}
-              value={filters.sessionId}
-              onChange={(e) =>
-                onFiltersChange({ ...filters, sessionId: e.target.value })
-              }
-              className="h-8 rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </>
-        }
-      />
+      {sessions.length > 0 && onSelectSession && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t("inspector.recentSessions")}:
+          </span>
+          {sessions.slice(0, 6).map((session) => {
+            const active = selectedSessionId === session.session_id;
+            return (
+              <Button
+                key={session.session_id}
+                type="button"
+                size="sm"
+                variant={active ? "default" : "outline"}
+                onClick={() => onSelectSession(session.session_id)}
+              >
+                <span className="font-mono text-xs">{session.session_id}</span>
+                <span className="text-[11px] opacity-80">
+                  ({session.harness})
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
 
-      <TraceWaterfallDrawer
-        traceId={selectedTraceId}
-        detail={selectedTrace}
-        loading={detailLoading}
-        error={detailError}
-        onClose={() => onSelectTrace(null)}
-      />
+      <div
+        className={
+          inspectorOpen
+            ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
+            : "min-w-0"
+        }
+      >
+        <div className={inspectorOpen ? "min-w-0 lg:col-span-6" : "min-w-0"}>
+          <DataTable
+            label={t("tableLabel")}
+            controller={controller}
+            columns={columns(t)}
+            getRowId={(row) => row.trace_id}
+            onRowActivate={(row) => onSelectTrace(row.trace_id)}
+            rowLabel={(row) =>
+              t("rowLabel", {
+                name: row.root_span_name,
+                agent: row.agent_id || "unknown",
+                time: formatDateTime(row.started_at),
+              })
+            }
+            empty={{
+              icon: <GitBranchIcon className="size-5" aria-hidden />,
+              title: t("empty.title"),
+              description: t("empty.description"),
+              actionHref: "/agents",
+              actionLabel: t("empty.action"),
+            }}
+            emptyFiltered={{
+              title: t("emptyFiltered.title"),
+              description: t("emptyFiltered.description"),
+            }}
+            toolbar={
+              <>
+                <FilterSelect
+                  label={t("filters.window")}
+                  value={String(filters.windowHours)}
+                  options={windowOptions}
+                  onChange={(value) =>
+                    onFiltersChange({
+                      ...filters,
+                      windowHours: Number(value) || 24,
+                    })
+                  }
+                />
+                <input
+                  type="search"
+                  aria-label={t("filters.agentLabel")}
+                  placeholder={t("filters.agentPlaceholder")}
+                  value={filters.agentId}
+                  onChange={(e) =>
+                    onFiltersChange({ ...filters, agentId: e.target.value })
+                  }
+                  className="h-8 rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <input
+                  type="search"
+                  aria-label={t("filters.sessionLabel")}
+                  placeholder={t("filters.sessionPlaceholder")}
+                  value={filters.sessionId}
+                  onChange={(e) =>
+                    onFiltersChange({ ...filters, sessionId: e.target.value })
+                  }
+                  className="h-8 rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </>
+            }
+          />
+        </div>
+
+        {inspectorOpen && (
+          <div className="min-w-0 lg:col-span-6">
+            <TraceInspectorPane
+              key={`${selectedTraceId ?? ""}:${selectedSessionId ?? ""}`}
+              traceId={selectedTraceId}
+              detail={selectedTrace}
+              loading={detailLoading}
+              error={detailError}
+              sessionId={selectedSessionId}
+              sessionEvidence={sessionEvidence}
+              sessionEvidenceLoading={sessionEvidenceLoading}
+              sessionEvidenceError={sessionEvidenceError}
+              onClose={() => {
+                onSelectTrace(null);
+                onSelectSession?.(null);
+              }}
+            />
+          </div>
+        )}
+      </div>
     </PageFrame>
   );
 }
