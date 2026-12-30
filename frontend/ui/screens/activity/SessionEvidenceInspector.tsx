@@ -1,5 +1,10 @@
 import { Button, DefinitionList, StatusBadge } from "@calliopelabs/ui";
-import { CheckIcon, CopyIcon, DownloadIcon, ShieldCheckIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  ShieldCheckIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -45,7 +50,9 @@ function decisionTone(
   return "muted";
 }
 
-function outcomeTone(outcome: string | null): "ok" | "error" | "warn" | "muted" {
+function outcomeTone(
+  outcome: string | null,
+): "ok" | "error" | "warn" | "muted" {
   if (!outcome) return "muted";
   const lower = outcome.toLowerCase();
   if (lower === "passed" || lower === "success" || lower === "completed") {
@@ -111,9 +118,7 @@ export function SessionEvidenceInspector({
   }, [evidence]);
 
   if (!sessionId) {
-    return (
-      <p className="text-sm text-muted-foreground">{t("noSession")}</p>
-    );
+    return <p className="text-sm text-muted-foreground">{t("noSession")}</p>;
   }
 
   if (loading) {
@@ -133,9 +138,7 @@ export function SessionEvidenceInspector({
   }
 
   if (!evidence) {
-    return (
-      <p className="text-sm text-muted-foreground">{t("noSession")}</p>
-    );
+    return <p className="text-sm text-muted-foreground">{t("noSession")}</p>;
   }
 
   return (
@@ -243,7 +246,9 @@ export function SessionEvidenceInspector({
                   {t("allowed", { count: evidence.policy_decisions.allowed })}
                 </StatusBadge>
                 <StatusBadge
-                  tone={evidence.policy_decisions.denied > 0 ? "error" : "muted"}
+                  tone={
+                    evidence.policy_decisions.denied > 0 ? "error" : "muted"
+                  }
                 >
                   {t("denied", { count: evidence.policy_decisions.denied })}
                 </StatusBadge>
@@ -318,7 +323,9 @@ export function SessionEvidenceInspector({
                     )}
                   </div>
                   <span className="font-mono text-[11px] text-muted-foreground">
-                    {entry.occurred_at ? formatDateTime(entry.occurred_at) : "–"}
+                    {entry.occurred_at
+                      ? formatDateTime(entry.occurred_at)
+                      : "–"}
                   </span>
                 </div>
                 {(entry.model || entry.tool_name || entry.reason) && (

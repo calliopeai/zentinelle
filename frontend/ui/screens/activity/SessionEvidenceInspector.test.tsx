@@ -162,9 +162,7 @@ describe("TracesScreen split-pane inspector & #500 SessionEvidenceInspector", ()
     expect(writeText).toHaveBeenCalledWith(JSON.stringify(evidence, null, 2));
 
     // Recent session shortcut triggers callback
-    await user.click(
-      screen.getByRole("button", { name: /sess-prod-8821/ }),
-    );
+    await user.click(screen.getByRole("button", { name: /sess-prod-8821/ }));
     expect(onSelectSession).toHaveBeenCalledWith("sess-prod-8821");
   });
 });

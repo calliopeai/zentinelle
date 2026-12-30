@@ -86,11 +86,12 @@ export interface AgentControlsTabProps {
 }
 
 /** The stop/kill-switch actions, named under `agents.controls.actions`; destructive ones are red. */
-const KILL_SWITCH_ACTIONS: Record<KillSwitchAction, { destructive: boolean }> = {
-  suspend: { destructive: false },
-  revoke: { destructive: true },
-  emergency_stop: { destructive: true },
-};
+const KILL_SWITCH_ACTIONS: Record<KillSwitchAction, { destructive: boolean }> =
+  {
+    suspend: { destructive: false },
+    revoke: { destructive: true },
+    emergency_stop: { destructive: true },
+  };
 
 function show(value: unknown) {
   return typeof value === "string" ? value : JSON.stringify(value);
@@ -114,7 +115,9 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
   return sa.every((v, i) => v === sb[i]);
 }
 
-function statusTone(status: string | undefined): "ok" | "warn" | "error" | "muted" {
+function statusTone(
+  status: string | undefined,
+): "ok" | "warn" | "error" | "muted" {
   const lower = (status ?? "").toLowerCase();
   if (lower === "active" || lower === "online") return "ok";
   if (lower === "suspended" || lower === "quarantined") return "warn";
@@ -388,7 +391,8 @@ export function AgentControlsTab({
             {registeredTools.length > 0 && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-muted-foreground">
-                  {t("containment.allowedLabel")} / {t("containment.deniedLabel")}
+                  {t("containment.allowedLabel")} /{" "}
+                  {t("containment.deniedLabel")}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {registeredTools.map((tool) => {

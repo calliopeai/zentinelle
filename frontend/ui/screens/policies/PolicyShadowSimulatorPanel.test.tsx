@@ -107,9 +107,7 @@ describe("PolicyShadowSimulatorPanel", () => {
     };
 
     render(
-      wrap(
-        <PolicyShadowSimulatorPanel draft={draftPolicy} client={client} />,
-      ),
+      wrap(<PolicyShadowSimulatorPanel draft={draftPolicy} client={client} />),
     );
 
     await user.click(
@@ -122,9 +120,7 @@ describe("PolicyShadowSimulatorPanel", () => {
     expect(screen.getByText("+1")).toBeInTheDocument();
 
     // Switch to GitOps diff & export tab
-    await user.click(
-      screen.getByRole("tab", { name: "GitOps diff & export" }),
-    );
+    await user.click(screen.getByRole("tab", { name: "GitOps diff & export" }));
     expect(screen.getByTestId("policy-manifest-preview")).toHaveTextContent(
       "name: Block shell execution",
     );
@@ -155,9 +151,7 @@ describe("PolicyShadowSimulatorPanel", () => {
     };
 
     render(
-      wrap(
-        <PolicyShadowSimulatorPanel draft={draftPolicy} client={client} />,
-      ),
+      wrap(<PolicyShadowSimulatorPanel draft={draftPolicy} client={client} />),
     );
 
     const textarea = screen.getByRole("textbox", {

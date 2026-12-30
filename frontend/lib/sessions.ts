@@ -127,7 +127,11 @@ export async function getSessionEvidence(
     );
   }
   const data = (await response.json()) as Partial<SessionEvidence>;
-  if (!data || typeof data.evidence_digest !== "string" || !Array.isArray(data.timeline)) {
+  if (
+    !data ||
+    typeof data.evidence_digest !== "string" ||
+    !Array.isArray(data.timeline)
+  ) {
     throw new Error("The session evidence response was invalid.");
   }
   return data as SessionEvidence;

@@ -19,7 +19,12 @@ export interface LoopCheckRequest {
 }
 
 export interface LoopSignal {
-  type: "identical_repeat" | "ping_pong_cycle" | "error_streak" | "velocity_burst" | string;
+  type:
+    | "identical_repeat"
+    | "ping_pong_cycle"
+    | "error_streak"
+    | "velocity_burst"
+    | string;
   detail: string;
   tool?: string;
   tools?: string[];
@@ -58,7 +63,10 @@ export async function checkRunawayLoop(
   if (!response.ok) {
     let message = "Runaway loop check could not be completed.";
     try {
-      const body = (await response.json()) as { error?: string; detail?: string };
+      const body = (await response.json()) as {
+        error?: string;
+        detail?: string;
+      };
       if (body.error || body.detail) {
         message = body.error || body.detail || message;
       }

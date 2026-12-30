@@ -44,7 +44,8 @@ export interface PolicyGitOpsClient {
 }
 
 export const defaultPolicyGitOpsClient: PolicyGitOpsClient = {
-  simulate: (manifest, scenarios) => simulatePolicyManifest(manifest, scenarios),
+  simulate: (manifest, scenarios) =>
+    simulatePolicyManifest(manifest, scenarios),
   diff: (manifest) => diffPolicyManifest(manifest),
   exportManifest: (format) => exportPolicyManifest(format),
 };
@@ -224,8 +225,7 @@ export function PolicyShadowSimulatorPanel({
   const downloadPreview = () => {
     if (typeof URL.createObjectURL !== "function") return;
     const ext = format === "yaml" ? "yaml" : "json";
-    const mime =
-      format === "yaml" ? "application/x-yaml" : "application/json";
+    const mime = format === "yaml" ? "application/x-yaml" : "application/json";
     const blob = new Blob([previewText], { type: mime });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");

@@ -138,10 +138,7 @@ export function TracesRoute({ client = defaultClient }: TracesRouteProps) {
           ? client
               .listSessions(
                 {
-                  windowDays: Math.max(
-                    1,
-                    Math.ceil(filters.windowHours / 24),
-                  ),
+                  windowDays: Math.max(1, Math.ceil(filters.windowHours / 24)),
                   limit: 20,
                 },
                 controller.signal,

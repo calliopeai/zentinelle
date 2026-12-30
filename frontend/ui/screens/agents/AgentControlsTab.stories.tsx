@@ -92,9 +92,7 @@ export const LoopDetected: Story = {
     await userEvent.click(
       canvas.getByRole("button", { name: "Run loop check" }),
     );
-    await expect(
-      await canvas.findByText("Loop detected"),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByText("Loop detected")).toBeInTheDocument();
   },
 };
 

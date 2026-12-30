@@ -7,10 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import messages from "@/messages/en.json";
 
-import {
-  AgentControlsTab,
-  type AgentControlData,
-} from "./AgentControlsTab";
+import { AgentControlsTab, type AgentControlData } from "./AgentControlsTab";
 
 function wrap(ui: React.ReactNode) {
   return (
@@ -93,7 +90,9 @@ describe("AgentControlsTab containment, kill-switch & runaway loop check", () =>
 
     await user.click(screen.getByRole("button", { name: "Revoke key" }));
     const dialog = await screen.findByRole("alertdialog");
-    await user.click(within(dialog).getByRole("button", { name: "Revoke key" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Revoke key" }),
+    );
     expect(onAction).toHaveBeenCalledWith("revoke");
   });
 

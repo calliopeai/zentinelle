@@ -108,7 +108,9 @@ export function draftToManifestSpec(
     priority,
     enabled: input.enabled ?? true,
     config:
-      input.config && typeof input.config === "object" && !Array.isArray(input.config)
+      input.config &&
+      typeof input.config === "object" &&
+      !Array.isArray(input.config)
         ? (input.config as Record<string, unknown>)
         : {},
     description: input.description ?? "",
@@ -155,8 +157,8 @@ function serializeYamlValue(value: unknown, indent: number): string {
       .join("\n");
   }
   if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-      a.localeCompare(b),
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a], [b]) => a.localeCompare(b),
     );
     if (entries.length === 0) return "{}";
     return entries
@@ -179,7 +181,10 @@ export function renderManifestYamlPreview(manifest: PolicyManifest): string {
   return `${serializeYamlValue(manifest, 0)}\n`;
 }
 
-async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
+async function parseErrorMessage(
+  response: Response,
+  fallback: string,
+): Promise<string> {
   try {
     const body = (await response.json()) as { error?: string; detail?: string };
     return body.error || body.detail || fallback;
@@ -198,13 +203,19 @@ export async function exportPolicyManifest(
       cache: "no-store",
       signal,
       headers: {
-        Accept: format === "yaml" ? "application/x-yaml, text/plain" : "application/json",
+        Accept:
+          format === "yaml"
+            ? "application/x-yaml, text/plain"
+            : "application/json",
       },
     },
   );
   if (!response.ok) {
     throw new Error(
-      await parseErrorMessage(response, "Policy manifest could not be exported."),
+      await parseErrorMessage(
+        response,
+        "Policy manifest could not be exported.",
+      ),
     );
   }
   if (format === "yaml") {
@@ -219,18 +230,19 @@ export async function diffPolicyManifest(
   signal?: AbortSignal,
 ): Promise<PolicyManifestDiffResponse> {
   const body =
-    typeof manifest === "string"
-      ? { manifest_yaml: manifest }
-      : { manifest };
-  const response = await authenticatedFetch(`${API_URL}/policies/manifest/diff`, {
-    method: "POST",
-    signal,
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+    typeof manifest === "string" ? { manifest_yaml: manifest } : { manifest };
+  const response = await authenticatedFetch(
+    `${API_URL}/policies/manifest/diff`,
+    {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(body),
     },
-    body: JSON.stringify(body),
-  });
+  );
   if (!response.ok) {
     throw new Error(
       await parseErrorMessage(response, "Policy GitOps diff failed."),
