@@ -73,7 +73,7 @@ export const MfaTab: Story = {
       canvas.getByRole("button", { name: "Enroll TOTP device" }),
     );
     await expect(
-      await canvas.findByText(/JBSWY3DPEHPK3PXP/),
+      await canvas.findByText("JBSWY3DPEHPK3PXP"),
     ).toBeInTheDocument();
   },
 };
