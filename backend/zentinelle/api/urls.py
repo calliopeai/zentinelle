@@ -158,6 +158,8 @@ from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsRollbackView, RuntimeSettingsView)
 from zentinelle.api.views.security_testing import (IndirectInjectionScanView,
                                                    RedTeamRunView)
+from zentinelle.api.views.session_evidence import (SessionEvidenceView,
+                                                   SessionListView)
 from zentinelle.api.views.traces import TraceDetailView, TraceListView
 from zentinelle.auth.oidc import OIDCCallbackView, OIDCLoginView
 
@@ -250,6 +252,8 @@ urlpatterns = [
     path('otlp/v1/traces', OtlpTracesView.as_view(), name='otlp-traces'),
     path('traces', TraceListView.as_view(), name='traces-list'),
     path('traces/<str:trace_id>', TraceDetailView.as_view(), name='traces-detail'),
+    path('sessions', SessionListView.as_view(), name='sessions-list'),
+    path('sessions/<str:session_id>/evidence', SessionEvidenceView.as_view(), name='session-evidence'),
     path('astrolift/agents/<str:agent_id>/enforcements', AstroliftEnforcementView.as_view(), name='astrolift-enforcements'),
     path('astrolift/agents/<str:agent_id>/enforcements/<uuid:action_id>/outcome', AstroliftEnforcementOutcomeView.as_view(), name='astrolift-enforcement-outcome'),
     path('astrolift/agents/<str:agent_id>/evaluate', AstroliftAgentEvaluateView.as_view(), name='astrolift-agent-evaluate'),
