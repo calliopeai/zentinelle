@@ -179,6 +179,76 @@ export interface CreatedApiKey {
   name: string;
 }
 
+export interface CreateApiKeyInput {
+  name: string;
+  scopes: string[];
+  rateLimit?: number;
+  allowedIps?: string[];
+}
+
+// Identity & Access: REST /identity/* and /scim/v2/* (#585).
+
+export interface MFAEnrollResponse {
+  device_id: string;
+  name: string;
+  secret: string;
+  provisioning_uri: string;
+  recovery_codes: string[];
+  active: boolean;
+}
+
+export interface MFAVerifyRequest {
+  device_id?: string;
+  code?: string;
+  recovery_code?: string;
+}
+
+export interface MFAVerifyResponse {
+  verified: boolean;
+  active: boolean;
+  method: "totp" | "recovery_code";
+  device_id?: string;
+  remaining_recovery_codes?: number;
+}
+
+export interface MFADisableRequest {
+  code?: string;
+  recovery_code?: string;
+}
+
+export interface MFADisableResponse {
+  disabled: boolean;
+}
+
+export interface EnrollmentTokenRequest {
+  label?: string;
+  ttl_minutes: number;
+  max_uses: number;
+  allowed_agent_types: string[];
+}
+
+export interface EnrollmentTokenResponse {
+  id: string;
+  tenant_id: string;
+  token: string;
+  token_prefix: string;
+  max_uses: number;
+  allowed_agent_types: string[];
+  expires_at: string;
+  role?: string;
+}
+
+export interface TenantIdentitySummary {
+  active_tenant_id: string | null;
+  tenants: {
+    tenant_id: string;
+    role: string;
+    scoped_teams?: string[];
+    scoped_projects?: string[];
+    is_default?: boolean;
+  }[];
+}
+
 // Integrations: REST settings/astrolift (admin).
 
 export interface AstroliftCluster {

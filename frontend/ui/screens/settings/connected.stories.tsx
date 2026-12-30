@@ -15,6 +15,7 @@ import { ShellStory } from "../../storybook/ShellStory";
 import {
   ApiKeysConnected,
   GeneralConnected,
+  IdentitySettingsConnected,
   IntegrationsConnected,
   RetentionConnected,
   SettingsAssistantConnected,
@@ -33,6 +34,32 @@ const rest: SettingsRestClient = {
   enrollmentCode: async () => enrollmentCode,
   disconnect: done,
   revokeCluster: done,
+  identityTenants: async () => ({
+    active_tenant_id: "acme-prod",
+    tenants: [
+      { tenant_id: "acme-prod", role: "zentinelle_admin", is_default: true },
+    ],
+  }),
+  mfaEnroll: async (name) => ({
+    device_id: "dev-1",
+    name,
+    secret: "JBSWY3DPEHPK3PXP",
+    provisioning_uri:
+      "otpauth://totp/Zentinelle:admin?secret=JBSWY3DPEHPK3PXP&issuer=Zentinelle",
+    recovery_codes: ["ABCD-1234", "EFGH-5678"],
+    active: false,
+  }),
+  mfaVerify: async () => ({ verified: true, active: true, method: "totp" }),
+  mfaDisable: async () => ({ disabled: true }),
+  mintEnrollmentToken: async (input) => ({
+    id: "enr-1",
+    tenant_id: "acme-prod",
+    token: "znt_enr_story_token",
+    token_prefix: "znt_enr_story",
+    max_uses: input.max_uses,
+    allowed_agent_types: input.allowed_agent_types,
+    expires_at: "2026-12-30T23:55:00Z",
+  }),
 };
 
 /**
@@ -90,6 +117,18 @@ export const Assistant: S = {
   render: () => (
     <ShellStory path="/settings/assistant" role="admin" defaultAssistantHidden>
       <SettingsAssistantConnected capabilities={admin} client={rest} />
+    </ShellStory>
+  ),
+};
+
+export const Identity: S = {
+  render: () => (
+    <ShellStory path="/settings/identity" role="admin" defaultAssistantHidden>
+      <IdentitySettingsConnected
+        capabilities={admin}
+        client={rest}
+        baseUrl="https://zentinelle.example.com"
+      />
     </ShellStory>
   ),
 };

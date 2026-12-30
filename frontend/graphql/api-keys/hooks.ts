@@ -13,6 +13,9 @@ export interface ApiKeyData {
   keyPrefix: string;
   status: string;
   scopes: string[];
+  rateLimit?: number | null;
+  allowedIps?: string[] | null;
+  graceExpiresAt?: string | null;
   lastUsedAt?: string;
   expiresAt?: string;
   createdAt: string;

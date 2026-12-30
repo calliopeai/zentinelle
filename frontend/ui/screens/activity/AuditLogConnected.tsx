@@ -3,7 +3,9 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { useCapabilities } from "@/components/PermissionGuard";
 import { authenticatedFetch } from "@/lib/auth/fetch";
+import { canExportAuditLogs } from "@/ui/product";
 
 import { AuditLogScreen } from "./AuditLogScreen";
 import { useAuditLogData } from "./data";
@@ -32,14 +34,21 @@ export interface AuditLogConnectedProps {
   verify?: () => Promise<AuditChainVerification>;
   /** Today, YYYY-MM-DD in UTC; stories pin it. */
   today?: string;
+  /** Override whether audit export is allowed; defaults from RBAC capabilities. */
+  canExport?: boolean;
 }
 
 /** The audit log on `GetAuditLogs` (`useAuditLogData`), its exports and the chain check. `app/(app)/audit-logs` renders this. */
 export function AuditLogConnected({
   verify = verifyAuditChain,
   today = new Date().toISOString().slice(0, 10),
+  canExport,
 }: AuditLogConnectedProps) {
   const t = useTranslations("activity.audit");
+  const capabilities = useCapabilities();
+  const exportAllowed =
+    canExport ??
+    (capabilities.length === 0 ? true : canExportAuditLogs(capabilities));
   const data = useAuditLogData();
   const [state, setState] = React.useState<{
     verifying: boolean;
@@ -68,6 +77,7 @@ export function AuditLogConnected({
       today={today}
       verify={state}
       onVerify={() => void onVerify()}
+      canExport={exportAllowed}
     />
   );
 }

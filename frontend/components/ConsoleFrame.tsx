@@ -12,12 +12,16 @@ import {
   ZentinelleAssistantProvider,
 } from "@/components/ZentinelleAssistant";
 import { pickerLocales, type Locale } from "@/i18n/config";
+import { authenticatedFetch } from "@/lib/auth/fetch";
 import { logout, type SessionUser } from "@/lib/auth/session";
-import { UNBUILT_ROUTES, interimTabs } from "@/ui/product";
+import { UNBUILT_ROUTES, capabilitiesForRole, interimTabs } from "@/ui/product";
 import { useNavCopy } from "@/ui/shell/nav-copy";
+import type { TenantMembershipOption } from "@/ui/shell/TenantSwitcher";
 import { ZentinelleShell } from "@/ui/shell/ZentinelleShell";
 
 const EMBED_KEY = "zentinelle:embed";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "/api/zentinelle/v1";
 
 /**
  * `?embed=1` (or an earlier page of this tab that had it) renders the page
@@ -66,7 +70,68 @@ export function ConsoleFrame({
   const t = useTranslations("language");
   const navCopy = useNavCopy();
   const embed = useEmbedMode(embeddable);
-  const capabilities = user.capabilities ?? [];
+  const capabilities = capabilitiesForRole(user.role, user.capabilities ?? []);
+  const [tenants, setTenants] = React.useState<TenantMembershipOption[]>([]);
+  const [activeTenantId, setActiveTenantId] = React.useState<string | null>(
+    null,
+  );
+  const [switchingTenant, setSwitchingTenant] = React.useState(false);
+
+  React.useEffect(() => {
+    if (embed) return;
+    let live = true;
+    authenticatedFetch(`${API_URL}/identity/tenants`, {
+      headers: { Accept: "application/json" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            active_tenant_id?: string | null;
+            tenants?: TenantMembershipOption[];
+          } | null,
+        ) => {
+          if (!live || !data) return;
+          setTenants(Array.isArray(data.tenants) ? data.tenants : []);
+          setActiveTenantId(data.active_tenant_id ?? null);
+        },
+      )
+      .catch(() => {
+        // Gracefully ignore when identity/tenants is unavailable (e.g. open mode).
+      });
+    return () => {
+      live = false;
+    };
+  }, [embed]);
+
+  const handleTenantSwitch = React.useCallback(
+    async (tenantId: string) => {
+      setSwitchingTenant(true);
+      try {
+        const res = await authenticatedFetch(
+          `${API_URL}/identity/tenants/switch`,
+          {
+            method: "POST",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ tenant_id: tenantId }),
+          },
+        );
+        if (res.ok) {
+          const data = (await res.json().catch(() => ({}))) as {
+            active_tenant_id?: string;
+          };
+          setActiveTenantId(data.active_tenant_id ?? tenantId);
+          router.refresh();
+        }
+      } finally {
+        setSwitchingTenant(false);
+      }
+    },
+    [router],
+  );
 
   if (embed) {
     return (
@@ -100,6 +165,10 @@ export function ConsoleFrame({
           defaultAssistantHidden
           hiddenRoutes={UNBUILT_ROUTES}
           tabs={interimTabs(pathname, capabilities, navCopy)}
+          tenants={tenants}
+          activeTenantId={activeTenantId}
+          onTenantSwitch={handleTenantSwitch}
+          switchingTenant={switchingTenant}
         >
           {children}
         </ZentinelleShell>

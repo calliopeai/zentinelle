@@ -4,11 +4,22 @@ import { describe, expect, it } from "vitest";
 import en from "@/messages/en.json";
 
 import {
+  ALL_ROLES,
   INTERIM_PAGES,
   ROLE_CAPABILITIES,
   ZENTINELLE_NAV,
+  canApproveActions,
+  canExportAuditLogs,
+  canManageBudgets,
+  canManageIdentity,
+  canManageIncidents,
+  canManagePolicies,
+  canViewFinOps,
+  capabilitiesForRole,
   interimTabs,
   navFor,
+  normalizeRole,
+  uiCapabilitiesFor,
   zentinelle,
 } from "./product";
 
@@ -29,15 +40,26 @@ describe("Zentinelle navigation (ui-overhaul-ia §4)", () => {
     expect(zentinelle.name).toBe("Zentinelle AI");
   });
 
-  it("hides admin rows, and the Settings area, from viewers and operators", () => {
-    for (const role of ["viewer", "operator"] as const) {
+  it("hides admin rows, and the Settings area, from non-admin roles", () => {
+    for (const role of [
+      "viewer",
+      "auditor",
+      "finops_analyst",
+      "incident_responder",
+      "approver",
+      "security_policy_author",
+      "operator",
+    ] as const) {
       const nav = navFor(ROLE_CAPABILITIES[role]);
       expect(nav.map((a) => a.key)).not.toContain("settings");
       expect(functionsOf(nav)).not.toContain("evidence");
       expect(functionsOf(nav)).not.toContain("providers");
+      expect(functionsOf(nav)).not.toContain("identity");
       expect(functionsOf(nav)).toContain("approvals");
     }
-    expect(functionsOf(navFor(ROLE_CAPABILITIES.admin))).toHaveLength(24);
+    const adminFns = functionsOf(navFor(ROLE_CAPABILITIES.admin));
+    expect(adminFns).toContain("identity");
+    expect(adminFns).toHaveLength(25);
   });
 
   it("keeps the Astrolift deeplinks inside their areas", () => {
@@ -68,6 +90,84 @@ describe("navigation copy", () => {
     for (const page of Object.values(INTERIM_PAGES).flat()) {
       expect(copy.tabs[page.key], page.key).toBe(page.label);
     }
+  });
+});
+
+describe("7-role granular RBAC helpers", () => {
+  it("defines all 7 least-privilege roles plus the legacy operator alias", () => {
+    expect(ALL_ROLES).toEqual(
+      expect.arrayContaining([
+        "admin",
+        "security_policy_author",
+        "approver",
+        "incident_responder",
+        "finops_analyst",
+        "auditor",
+        "viewer",
+        "operator",
+      ]),
+    );
+    expect(ALL_ROLES).toHaveLength(8);
+  });
+
+  it("normalizes canonical zentinelle_* and short role names", () => {
+    expect(normalizeRole("zentinelle_auditor")).toBe("auditor");
+    expect(normalizeRole("security_policy_author")).toBe(
+      "security_policy_author",
+    );
+    expect(normalizeRole("ZENTINELLE_ADMIN")).toBe("admin");
+    expect(normalizeRole("unknown_role")).toBeNull();
+    expect(normalizeRole(null)).toBeNull();
+  });
+
+  it("allows exportAuditLogs for auditor, operator, and admin — not viewer", () => {
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.auditor)).toBe(true);
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.operator)).toBe(true);
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.admin)).toBe(true);
+
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.viewer)).toBe(false);
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.finops_analyst)).toBe(false);
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.approver)).toBe(false);
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.security_policy_author)).toBe(
+      false,
+    );
+    expect(canExportAuditLogs(ROLE_CAPABILITIES.incident_responder)).toBe(
+      false,
+    );
+  });
+
+  it("maps least-privilege capabilities accurately per role", () => {
+    expect(canManagePolicies(ROLE_CAPABILITIES.security_policy_author)).toBe(
+      true,
+    );
+    expect(canManagePolicies(ROLE_CAPABILITIES.approver)).toBe(false);
+
+    expect(canApproveActions(ROLE_CAPABILITIES.approver)).toBe(true);
+    expect(canApproveActions(ROLE_CAPABILITIES.security_policy_author)).toBe(
+      false,
+    );
+
+    expect(canManageIncidents(ROLE_CAPABILITIES.incident_responder)).toBe(true);
+    expect(canManageIncidents(ROLE_CAPABILITIES.auditor)).toBe(false);
+
+    expect(canViewFinOps(ROLE_CAPABILITIES.finops_analyst)).toBe(true);
+    expect(canManageBudgets(ROLE_CAPABILITIES.finops_analyst)).toBe(true);
+    expect(canManageBudgets(ROLE_CAPABILITIES.operator)).toBe(false);
+
+    expect(canManageIdentity(ROLE_CAPABILITIES.admin)).toBe(true);
+    expect(canManageIdentity(ROLE_CAPABILITIES.operator)).toBe(false);
+  });
+
+  it("merges backend role permissions when /auth/me only returns coarse capabilities", () => {
+    const auditorCaps = capabilitiesForRole("zentinelle_auditor", ["view"]);
+    expect(auditorCaps).toContain("export_audit");
+    expect(uiCapabilitiesFor(["view"], "zentinelle_auditor")).toMatchObject({
+      view: true,
+      mutate: false,
+      admin: false,
+      exportAuditLogs: true,
+      managePolicies: false,
+    });
   });
 });
 

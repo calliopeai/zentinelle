@@ -117,6 +117,7 @@ function key(
     keyPrefix: `znt_${overrides.id}`,
     status: "active",
     scopes: ["read"],
+    rateLimit: NULL,
     lastUsedAt: "2026-10-16T13:40:00Z",
     expiresAt: NULL,
     createdAt: "2026-09-10T09:00:00Z",
@@ -132,11 +133,13 @@ export const apiKeys: { apiKeys: ApiKeyData[] } = {
       name: "ci-policy-sync",
       description: "GitHub Actions: policies as code",
       scopes: ["read", "write"],
+      rateLimit: 600,
     }),
     key({
       id: "1d9e",
       name: "grafana-usage",
       description: "Usage dashboards",
+      rateLimit: 120,
       lastUsedAt: "2026-10-16T14:05:00Z",
     }),
     key({

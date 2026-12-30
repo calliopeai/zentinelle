@@ -42,6 +42,8 @@ export interface AuditLogScreenProps {
     error?: { message: string } | null;
   };
   onVerify: () => void;
+  /** Whether the signed-in user may export audit logs (auditor, operator, admin). */
+  canExport?: boolean;
 }
 
 /** The export's earliest bound when the range is open: before any record exists. */
@@ -143,6 +145,7 @@ export function AuditLogScreen({
   today,
   verify,
   onVerify,
+  canExport = true,
 }: AuditLogScreenProps) {
   const t = useTranslations("activity.audit");
   const labels = useActivityLabels();
@@ -176,10 +179,12 @@ export function AuditLogScreen({
         </Button>
       }
       menu={
-        <ExportMenu
-          formats={auditExportFormats(apiBase, range, today, t)}
-          scope={rangeScope(t, range)}
-        />
+        canExport ? (
+          <ExportMenu
+            formats={auditExportFormats(apiBase, range, today, t)}
+            scope={rangeScope(t, range)}
+          />
+        ) : undefined
       }
     >
       <DataTable

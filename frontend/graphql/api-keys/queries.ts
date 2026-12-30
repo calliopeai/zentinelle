@@ -9,6 +9,7 @@ export const GET_API_KEYS = gql`
       keyPrefix
       status
       scopes
+      rateLimit
       lastUsedAt
       expiresAt
       createdAt

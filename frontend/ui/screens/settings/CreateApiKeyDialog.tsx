@@ -15,16 +15,16 @@ import {
 import * as React from "react";
 import { useTranslations } from "next-intl";
 
-import { useSettingsLabels } from "./model";
+import { splitList, useSettingsLabels, type CreateApiKeyInput } from "./model";
 
 export interface CreateApiKeyDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** CreatePlatformAPIKey; throws with the server's `error` when `ok` is false. */
-  onCreate: (input: { name: string; scopes: string[] }) => Promise<void>;
+  onCreate: (input: CreateApiKeyInput) => Promise<void>;
 }
 
-/** A new platform API key: a name and its scopes. The key itself is shown once, on the page, after this closes. */
+/** A new platform API key: a name, scopes, and optional hardening controls. The key itself is shown once, on the page, after this closes. */
 export function CreateApiKeyDialog({
   open,
   onOpenChange,
@@ -34,13 +34,25 @@ export function CreateApiKeyDialog({
   const { API_KEY_SCOPES } = useSettingsLabels();
   const [name, setName] = React.useState("");
   const [scopes, setScopes] = React.useState<string[]>(["read"]);
+  const [rateLimitText, setRateLimitText] = React.useState("");
+  const [allowedIpsText, setAllowedIpsText] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [touched, setTouched] = React.useState(false);
   const nameError = name.trim() ? null : t("nameTheKeyAfterWhat");
+  const parsedRateLimit = rateLimitText.trim()
+    ? Number(rateLimitText.trim())
+    : null;
+  const rateLimitError =
+    parsedRateLimit !== null &&
+    (!Number.isInteger(parsedRateLimit) || parsedRateLimit < 1)
+      ? t("rateLimitInvalid")
+      : null;
   const reset = () => {
     setName("");
     setScopes(["read"]);
+    setRateLimitText("");
+    setAllowedIpsText("");
     setError(null);
     setTouched(false);
   };
@@ -59,11 +71,20 @@ export function CreateApiKeyDialog({
           onSubmit={async (event) => {
             event.preventDefault();
             setTouched(true);
-            if (nameError || scopes.length === 0) return;
+            if (nameError || rateLimitError || scopes.length === 0) return;
             setPending(true);
             setError(null);
             try {
-              await onCreate({ name: name.trim(), scopes });
+              const allowedIps = splitList(allowedIpsText);
+              const payload: CreateApiKeyInput = {
+                name: name.trim(),
+                scopes,
+                ...(parsedRateLimit !== null
+                  ? { rateLimit: parsedRateLimit }
+                  : {}),
+                ...(allowedIps.length > 0 ? { allowedIps } : {}),
+              };
+              await onCreate(payload);
               reset();
             } catch (failure) {
               setError(
@@ -126,6 +147,27 @@ export function CreateApiKeyDialog({
               <p className="text-xs text-danger">Pick at least one scope.</p>
             )}
           </fieldset>
+          <Field
+            label={t("rateLimitLabel")}
+            hint={t("rateLimitHint")}
+            error={touched ? rateLimitError : null}
+          >
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              value={rateLimitText}
+              onChange={(e) => setRateLimitText(e.target.value)}
+              placeholder="600"
+            />
+          </Field>
+          <Field label={t("allowedIpsLabel")} hint={t("allowedIpsHint")}>
+            <Input
+              value={allowedIpsText}
+              onChange={(e) => setAllowedIpsText(e.target.value)}
+              placeholder="10.0.0.0/8, 203.0.113.5"
+            />
+          </Field>
           {error && (
             <p role="alert" className="text-xs text-danger">
               {error}

@@ -23,6 +23,7 @@ import {
   ClipboardListIcon,
   FileCheckIcon,
   FileTextIcon,
+  FingerprintIcon,
   GitBranchIcon,
   HistoryIcon,
   KeyRoundIcon,
@@ -40,14 +41,203 @@ import {
   WebhookIcon,
 } from "lucide-react";
 
-/** The roles of backend/zentinelle/auth/roles.py, as the capabilities each holds. */
+/**
+ * The 7 least-privilege RBAC roles of backend/zentinelle/auth/roles.py plus
+ * the backwards-compatible legacy `operator` alias, mapped to the granular
+ * capabilities each holds.
+ */
 export const ROLE_CAPABILITIES = {
   viewer: ["view"],
-  operator: ["view", "mutate"],
-  admin: ["view", "mutate", "admin"],
+  auditor: ["view", "view_audit", "export_audit"],
+  finops_analyst: ["view", "view_finops", "manage_budgets"],
+  incident_responder: [
+    "view",
+    "mutate",
+    "manage_incidents",
+    "acknowledge_alerts",
+    "resolve_alerts",
+  ],
+  approver: ["view", "mutate", "approve"],
+  security_policy_author: ["view", "mutate", "manage_policies"],
+  operator: [
+    "view",
+    "mutate",
+    "manage_policies",
+    "approve",
+    "manage_incidents",
+    "acknowledge_alerts",
+    "resolve_alerts",
+    "view_finops",
+    "view_audit",
+    "export_audit",
+  ],
+  admin: [
+    "view",
+    "mutate",
+    "admin",
+    "manage_policies",
+    "approve",
+    "manage_incidents",
+    "acknowledge_alerts",
+    "resolve_alerts",
+    "view_finops",
+    "manage_budgets",
+    "view_audit",
+    "export_audit",
+    "manage_users",
+    "manage_idp",
+    "manage_keys",
+    "manage_enrollment",
+  ],
 } as const;
 
 export type Role = keyof typeof ROLE_CAPABILITIES;
+export type Capability = (typeof ROLE_CAPABILITIES)[Role][number];
+
+export const ALL_ROLES = Object.keys(ROLE_CAPABILITIES) as readonly Role[];
+
+/**
+ * Normalize a canonical (`zentinelle_auditor`) or short (`auditor`) role name
+ * into a known `Role`, or `null` when unrecognized.
+ */
+export function normalizeRole(role?: string | null): Role | null {
+  if (!role) return null;
+  const cleaned = role
+    .trim()
+    .toLowerCase()
+    .replace(/^zentinelle_/, "");
+  return cleaned in ROLE_CAPABILITIES ? (cleaned as Role) : null;
+}
+
+/**
+ * Resolve the effective capability list for a user by merging any server-sent
+ * capabilities (`view`, `mutate`, `admin`, etc.) with the granular permissions
+ * implied by their backend RBAC role.
+ */
+export function capabilitiesForRole(
+  role?: string | null,
+  baseCapabilities: readonly string[] = [],
+): readonly string[] {
+  const normalized = normalizeRole(role);
+  const roleCaps = normalized ? ROLE_CAPABILITIES[normalized] : [];
+  return Array.from(new Set([...baseCapabilities, ...roleCaps]));
+}
+
+export function hasCapability(
+  capabilities: readonly string[],
+  capability: string,
+  role?: string | null,
+): boolean {
+  const effective = role
+    ? capabilitiesForRole(role, capabilities)
+    : capabilities;
+  return effective.includes("admin") || effective.includes(capability);
+}
+
+/** Audit log export is allowed for auditor, operator, and admin — never viewer. */
+export function canExportAuditLogs(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "export_audit", role);
+}
+
+export function canManagePolicies(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "manage_policies", role);
+}
+
+export function canApproveActions(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "approve", role);
+}
+
+export function canManageIncidents(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "manage_incidents", role);
+}
+
+export function canViewFinOps(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "view_finops", role);
+}
+
+export function canManageBudgets(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "manage_budgets", role);
+}
+
+export function canManageIdentity(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "manage_idp", role);
+}
+
+export function canManageKeys(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return hasCapability(capabilities, "manage_keys", role);
+}
+
+export function canManageEnrollment(
+  capabilities: readonly string[],
+  role?: string | null,
+): boolean {
+  return (
+    hasCapability(capabilities, "manage_enrollment", role) ||
+    hasCapability(capabilities, "mutate", role)
+  );
+}
+
+export interface UiCapabilities {
+  view: boolean;
+  mutate: boolean;
+  admin: boolean;
+  exportAuditLogs: boolean;
+  managePolicies: boolean;
+  approveActions: boolean;
+  manageIncidents: boolean;
+  viewFinOps: boolean;
+  manageBudgets: boolean;
+  manageIdentity: boolean;
+  manageKeys: boolean;
+  manageEnrollment: boolean;
+}
+
+export function uiCapabilitiesFor(
+  capabilities: readonly string[],
+  role?: string | null,
+): UiCapabilities {
+  const effective = role
+    ? capabilitiesForRole(role, capabilities)
+    : capabilities;
+  return {
+    view: hasCapability(effective, "view"),
+    mutate: hasCapability(effective, "mutate"),
+    admin: effective.includes("admin"),
+    exportAuditLogs: canExportAuditLogs(effective),
+    managePolicies: canManagePolicies(effective),
+    approveActions: canApproveActions(effective),
+    manageIncidents: canManageIncidents(effective),
+    viewFinOps: canViewFinOps(effective),
+    manageBudgets: canManageBudgets(effective),
+    manageIdentity: canManageIdentity(effective),
+    manageKeys: canManageKeys(effective),
+    manageEnrollment: canManageEnrollment(effective),
+  };
+}
 
 export const ZENTINELLE_NAV: NavModel = [
   {
@@ -242,6 +432,13 @@ export const ZENTINELLE_NAV: NavModel = [
             label: "General",
             href: "/settings",
             icon: SettingsIcon,
+            requires: "admin",
+          },
+          {
+            key: "identity",
+            label: "Identity & Access",
+            href: "/settings/identity",
+            icon: FingerprintIcon,
             requires: "admin",
           },
           {
