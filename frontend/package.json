@@ -65,5 +65,8 @@
     "typescript": "~6.0.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "minimatch@^10": ">=11.0.8"
   }
 }
