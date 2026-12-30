@@ -191,11 +191,11 @@ func LoadConfig() (*Config, error) {
 		controlPlaneURL = parsed
 	}
 
-	shutdownDelay, err := envSeconds("SHUTDOWN_DELAY_SECONDS", 5, 0, 300)
+	shutdownDelay, err := envSecondsAlias("SHUTDOWN_DELAY_SECONDS", "GATEWAY_DRAIN_DELAY_SECONDS", 5, 0, 300)
 	if err != nil {
 		return nil, err
 	}
-	drainTimeout, err := envSeconds("DRAIN_TIMEOUT_SECONDS", 20, 1, 3600)
+	drainTimeout, err := envSecondsAlias("DRAIN_TIMEOUT_SECONDS", "GATEWAY_SHUTDOWN_TIMEOUT_SECONDS", 20, 1, 3600)
 	if err != nil {
 		return nil, err
 	}
@@ -309,6 +309,18 @@ func LoadConfig() (*Config, error) {
 		MetricsEMFInterval:    emfInterval,
 		MetricsEMFNamespace:   envOr("METRICS_EMF_NAMESPACE", "Zentinelle/Gateway"),
 	}, nil
+}
+
+// envSecondsAlias reads a whole number of seconds from primary, falling back
+// to alias when primary is unset, and to fallback when both are unset.
+func envSecondsAlias(primary, alias string, fallback, least, most int) (time.Duration, error) {
+	if os.Getenv(primary) != "" {
+		return envSeconds(primary, fallback, least, most)
+	}
+	if alias != "" && os.Getenv(alias) != "" {
+		return envSeconds(alias, fallback, least, most)
+	}
+	return time.Duration(fallback) * time.Second, nil
 }
 
 // envSeconds reads a whole number of seconds from name, fallback when unset.

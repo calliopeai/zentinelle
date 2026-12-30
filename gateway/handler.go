@@ -55,13 +55,25 @@ func NewGateway(cfg *Config) *Gateway {
 	}
 }
 
+// StartDrain marks the gateway as draining so readiness probes (/ready,
+// /readyz, /health/ready) immediately return 503 Service Unavailable while
+// liveness probes (/health, /healthz) stay 200 OK and in-flight requests finish.
+func (g *Gateway) StartDrain() {
+	g.draining.Store(true)
+}
+
+// IsDraining reports whether StartDrain has been called.
+func (g *Gateway) IsDraining() bool {
+	return g.draining.Load()
+}
+
 // ServeHTTP dispatches incoming requests to the appropriate handler.
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/health" {
+	if r.URL.Path == "/health" || r.URL.Path == "/healthz" {
 		g.handleHealth(w, r)
 		return
 	}
-	if r.URL.Path == "/ready" {
+	if r.URL.Path == "/ready" || r.URL.Path == "/readyz" || r.URL.Path == "/health/ready" {
 		g.handleReady(w, r)
 		return
 	}
@@ -118,7 +130,7 @@ func (g *Gateway) handleReady(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, code := "ready", http.StatusOK
-	if g.draining.Load() {
+	if g.IsDraining() {
 		status, code = "draining", http.StatusServiceUnavailable
 	}
 	w.Header().Set("Content-Type", "application/json")

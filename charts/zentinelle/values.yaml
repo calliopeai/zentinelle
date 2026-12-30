@@ -165,7 +165,8 @@ gateway:
   logInteractions: false
   clusterId: ""
   tenantId: ""
-  terminationGracePeriodSeconds: 40
+  terminationGracePeriodSeconds: 45
+  preStopSleepSeconds: 5
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 65532
@@ -190,7 +191,7 @@ gateway:
     periodSeconds: 20
     timeoutSeconds: 3
   readinessProbe:
-    path: /ready
+    path: /readyz
     initialDelaySeconds: 2
     periodSeconds: 10
     timeoutSeconds: 3

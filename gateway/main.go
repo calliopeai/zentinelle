@@ -86,20 +86,26 @@ const usageFlushTimeout = 5 * time.Second
 //
 // It reports whether everything finished in time.
 func (g *Gateway) drain(server *http.Server) bool {
-	g.draining.Store(true)
+	g.StartDrain()
 	// Responses from here on carry Connection: close, so a client on a
 	// keep-alive connection to this replica opens its next one through the
 	// load balancer, to a replica that is staying.
 	server.SetKeepAlivesEnabled(false)
+	drainTimeout := g.cfg.DrainTimeout
+	if drainTimeout <= 0 {
+		drainTimeout = 30 * time.Second
+	}
 	logJSON("info", "draining", map[string]interface{}{
 		"shutdown_delay": g.cfg.ShutdownDelay.String(),
-		"drain_timeout":  g.cfg.DrainTimeout.String(),
+		"drain_timeout":  drainTimeout.String(),
 		"in_flight":      atomic.LoadInt64(&metricActiveConnections),
 	})
-	time.Sleep(g.cfg.ShutdownDelay)
+	if g.cfg.ShutdownDelay > 0 {
+		time.Sleep(g.cfg.ShutdownDelay)
+	}
 
 	clean := true
-	ctx, cancel := context.WithTimeout(context.Background(), g.cfg.DrainTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), drainTimeout)
 	defer cancel()
 	if err := server.Shutdown(ctx); err != nil {
 		logJSON("error", "requests still in flight at the drain timeout, closing them", map[string]interface{}{

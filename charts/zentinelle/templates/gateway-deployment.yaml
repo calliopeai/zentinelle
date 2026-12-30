@@ -23,7 +23,7 @@ spec:
         prometheus.io/port: {{ .Values.gateway.service.port | quote }}
         prometheus.io/path: "/metrics"
     spec:
-      terminationGracePeriodSeconds: {{ .Values.gateway.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ .Values.gateway.terminationGracePeriodSeconds | default 45 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -64,6 +64,12 @@ spec:
             {{- with .Values.gateway.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          {{- if .Values.gateway.preStopSleepSeconds }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep {{ .Values.gateway.preStopSleepSeconds }}"]
+          {{- end }}
           livenessProbe:
             httpGet:
               path: {{ .Values.gateway.livenessProbe.path }}
@@ -73,7 +79,7 @@ spec:
             timeoutSeconds: {{ .Values.gateway.livenessProbe.timeoutSeconds }}
           readinessProbe:
             httpGet:
-              path: {{ .Values.gateway.readinessProbe.path }}
+              path: {{ .Values.gateway.readinessProbe.path | default "/readyz" }}
               port: http
             initialDelaySeconds: {{ .Values.gateway.readinessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.gateway.readinessProbe.periodSeconds }}
