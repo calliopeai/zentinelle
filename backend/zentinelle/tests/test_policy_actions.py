@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, ProgrammingError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import (SimpleTestCase, TestCase, TransactionTestCase,
                          override_settings)
@@ -694,8 +694,10 @@ class RollingDeployTests(TestCase):
 
     def test_an_old_pod_cannot_create_a_content_rule_that_would_read_as_log(self):
         # A database default for `action` would let it through as `log`,
-        # whatever its enforcement said. No old path creates rules (#407).
-        with self.assertRaises(IntegrityError), transaction.atomic():
+        # whatever its enforcement said. No old path creates rules (#407), and
+        # after 0076 drops the legacy `enforcement` column an old pod fails
+        # with ProgrammingError before reaching `action`'s NOT NULL constraint.
+        with self.assertRaises((IntegrityError, ProgrammingError)), transaction.atomic():
             self.old.get_model('zentinelle', 'ContentRule').objects.create(
                 tenant_id=TENANT, name='Old', rule_type='custom_pattern', enforcement='block')
 
@@ -743,3 +745,63 @@ class EnforcementOutOfTheModelTests(TransactionTestCase):
         self.assertEqual(dict(old.get_model('zentinelle', 'ContentRule').objects.values_list('name', 'enforcement')),
                          {'Steer': 'warn', 'Alert': 'log_only', 'Redact': 'redact',
                           'Approval': 'require_approval'})
+
+
+class DropContentRuleEnforcementColumnTests(TransactionTestCase):
+    """0076 drops the legacy ContentRule.enforcement column and is reversible (#416)."""
+
+    before = ('zentinelle', '0075_seed_amazon_ergo_prices')
+    after = ('zentinelle', '0076_drop_contentrule_enforcement_column')
+
+    def migrate(self, target):
+        executor = MigrationExecutor(connection)
+        executor.migrate([target])
+        return executor.loader.project_state([target]).apps
+
+    def column_names(self):
+        with connection.cursor() as cursor:
+            return {
+                col.name
+                for col in connection.introspection.get_table_description(
+                    cursor, ContentRule._meta.db_table,
+                )
+            }
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_0076_drops_enforcement_column_and_is_reversible(self):
+        self.migrate(self.before)
+        self.assertIn('enforcement', self.column_names())
+
+        ContentRule.objects.create(
+            tenant_id=TENANT,
+            name='Survives drop',
+            rule_type='custom_pattern',
+            action='block',
+        )
+
+        self.migrate(self.after)
+        self.assertNotIn('enforcement', self.column_names())
+        self.assertEqual(ContentRule.objects.get(name='Survives drop').action, 'block')
+
+        ContentRule.objects.create(
+            tenant_id=TENANT,
+            name='Created after drop',
+            rule_type='custom_pattern',
+            action='warn',
+        )
+        self.assertEqual(ContentRule.objects.get(name='Created after drop').action, 'warn')
+
+        # Reversing 0076 restores the column with the 0074 db_default ('log_only').
+        self.migrate(self.before)
+        self.assertIn('enforcement', self.column_names())
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f'SELECT name, enforcement FROM {ContentRule._meta.db_table} ORDER BY name',
+            )
+            self.assertEqual(
+                cursor.fetchall(),
+                [('Created after drop', 'log_only'), ('Survives drop', 'log_only')],
+            )
