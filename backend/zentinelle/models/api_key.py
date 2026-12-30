@@ -4,7 +4,9 @@ User API Keys - Platform API keys for programmatic access.
 These are user-created API keys for accessing the platform API,
 separate from agent endpoint keys.
 """
+import ipaddress
 import uuid
+from datetime import timedelta
 
 from django.db import models
 from django.utils import timezone
@@ -74,11 +76,30 @@ class APIKey(Tracking):
         help_text='List of scopes: ["read", "write", "admin"]'
     )
 
-    # Rate limiting
+    # Rate limiting & IP allowlisting
     rate_limit = models.IntegerField(
         null=True,
         blank=True,
         help_text='Rate limit in requests per minute'
+    )
+    allowed_ips = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Optional list of allowed client IPs or CIDR ranges'
+    )
+
+    # Key rotation grace window
+    rotated_from = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='rotated_to',
+    )
+    grace_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Overlapping grace expiry for a rotated-out key'
     )
 
     # Usage tracking
@@ -130,9 +151,52 @@ class APIKey(Tracking):
         """Check if key is currently usable."""
         if self.status != self.Status.ACTIVE:
             return False
-        if self.expires_at and self.expires_at < timezone.now():
+        now = timezone.now()
+        if self.expires_at and self.expires_at < now:
+            return False
+        if self.grace_expires_at and self.grace_expires_at < now:
             return False
         return True
+
+    def is_ip_allowed(self, client_ip: str) -> bool:
+        """Return True if allowed_ips is empty or client_ip matches a CIDR/IP entry."""
+        if not self.allowed_ips:
+            return True
+        if not client_ip:
+            return False
+        try:
+            addr = ipaddress.ip_address(client_ip.strip())
+        except ValueError:
+            return False
+        for entry in self.allowed_ips:
+            try:
+                if addr in ipaddress.ip_network(str(entry).strip(), strict=False):
+                    return True
+            except ValueError:
+                continue
+        return False
+
+    def rotate(self, grace_minutes: int = 60) -> tuple[str, 'APIKey']:
+        """Mint a replacement key and set an overlapping grace window on this key."""
+        raw_key, key_hash, key_prefix = self.generate_api_key(key_type=self.key_type)
+        replacement = APIKey.objects.create(
+            tenant_id=self.tenant_id,
+            user_id=self.user_id,
+            key_type=self.key_type,
+            name=self.name,
+            description=self.description,
+            key_prefix=key_prefix,
+            key_hash=key_hash,
+            status=self.Status.ACTIVE,
+            expires_at=self.expires_at,
+            scopes=list(self.scopes or []),
+            rate_limit=self.rate_limit,
+            allowed_ips=list(self.allowed_ips or []),
+            rotated_from=self,
+        )
+        self.grace_expires_at = timezone.now() + timedelta(minutes=max(0, int(grace_minutes)))
+        self.save(update_fields=['grace_expires_at', 'updated_at'])
+        return raw_key, replacement
 
     @property
     def created_by_username(self) -> str:
