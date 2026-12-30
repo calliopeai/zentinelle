@@ -140,6 +140,13 @@ from zentinelle.api.views.finops_insights import (FinOpsInsightsView,
 from zentinelle.api.views.focus_export import FocusExportView
 from zentinelle.api.views.gateway_provider_key import GatewayProviderKeyView
 from zentinelle.api.views.health import HealthView, ReadyView
+from zentinelle.api.views.identity import (EnrollmentTokenCreateView,
+                                           IdentityTenantsView,
+                                           IdentityTenantSwitchView,
+                                           MFADisableView, MFAEnrollView,
+                                           MFAVerifyView, SAMLACSView,
+                                           SAMLLoginView, SAMLMetadataView,
+                                           WorkloadAttestView)
 from zentinelle.api.views.llm_provider_keys import (LLMProviderKeyDeleteView,
                                                     LLMProviderKeysView)
 from zentinelle.api.views.loop_siem import LoopCheckView, SiemExportView
@@ -156,6 +163,8 @@ from zentinelle.api.views.pseudonymize import (PseudonymizeRestoreView,
 from zentinelle.api.views.runtime_settings import (
     RuntimeSettingsChangesView, RuntimeSettingsChangeTransitionView,
     RuntimeSettingsRollbackView, RuntimeSettingsView)
+from zentinelle.api.views.scim import (SCIMGroupsView, SCIMUserDetailView,
+                                       SCIMUsersView)
 from zentinelle.api.views.security_testing import (IndirectInjectionScanView,
                                                    RedTeamRunView)
 from zentinelle.api.views.session_evidence import (SessionEvidenceView,
@@ -191,6 +200,23 @@ urlpatterns = [
     path('auth/change-password', ChangePasswordView.as_view(), name='auth-change-password'),
     path('auth/oidc/login', OIDCLoginView.as_view(), name='auth-oidc-login'),
     path('auth/oidc/callback', OIDCCallbackView.as_view(), name='auth-oidc-callback'),
+
+    # Enterprise identity: multi-tenant switching, SAML 2.0, TOTP MFA, enrollment & attestation (#585)
+    path('identity/tenants', IdentityTenantsView.as_view(), name='identity-tenants'),
+    path('identity/tenants/switch', IdentityTenantSwitchView.as_view(), name='identity-tenant-switch'),
+    path('identity/saml/<str:tenant_id>/metadata', SAMLMetadataView.as_view(), name='identity-saml-metadata'),
+    path('identity/saml/<str:tenant_id>/login', SAMLLoginView.as_view(), name='identity-saml-login'),
+    path('identity/saml/<str:tenant_id>/acs', SAMLACSView.as_view(), name='identity-saml-acs'),
+    path('identity/mfa/enroll', MFAEnrollView.as_view(), name='identity-mfa-enroll'),
+    path('identity/mfa/verify', MFAVerifyView.as_view(), name='identity-mfa-verify'),
+    path('identity/mfa/disable', MFADisableView.as_view(), name='identity-mfa-disable'),
+    path('identity/enrollment-tokens', EnrollmentTokenCreateView.as_view(), name='identity-enrollment-tokens'),
+    path('identity/attest', WorkloadAttestView.as_view(), name='identity-attest'),
+
+    # SCIM 2.0 provisioning (#585)
+    path('scim/v2/Users', SCIMUsersView.as_view(), name='scim-users'),
+    path('scim/v2/Users/<str:user_id>', SCIMUserDetailView.as_view(), name='scim-user-detail'),
+    path('scim/v2/Groups', SCIMGroupsView.as_view(), name='scim-groups'),
 
     # AI assistant (portal, session-authenticated)
     path('assistant/chat', AssistantChatView.as_view(), name='assistant-chat'),

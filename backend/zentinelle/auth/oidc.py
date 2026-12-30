@@ -1,23 +1,13 @@
 """
-Lightweight OIDC client for standalone Zentinelle deployments.
+Lightweight OIDC client for standalone and multi-tenant Zentinelle deployments.
 
-Implements the Authorization Code flow:
-1. /api/zentinelle/v1/auth/oidc/login  → redirect to provider
-2. /api/zentinelle/v1/auth/oidc/callback → exchange code, create session
+Implements the Authorization Code + PKCE flow:
+1. /api/zentinelle/v1/auth/oidc/login[?tenant_id=...]  -> redirect to provider
+2. /api/zentinelle/v1/auth/oidc/callback               -> exchange code, create session
 
-Supports any OIDC-compliant provider (Okta, Entra ID, Keycloak, Auth0, Google).
-
-Required env vars:
-    OIDC_DISCOVERY_URL  — e.g. https://accounts.google.com/.well-known/openid-configuration
-    OIDC_CLIENT_ID
-    OIDC_CLIENT_SECRET
-    OIDC_REDIRECT_URI   — e.g. https://zentinelle.example.com/api/zentinelle/v1/auth/oidc/callback
-
-Optional:
-    OIDC_SCOPES         — space-separated (default: "openid email profile")
-    OIDC_TENANT_CLAIM   — claim that maps to tenant_id (default: "org_id")
-    OIDC_ROLE_CLAIM     — claim that maps to role (default: "role")
-    OIDC_POST_LOGIN_URL — where to redirect after login (default: "/")
+Supports RS256, ES256, and PS256 ID token verification (rejecting ``none`` and
+symmetric ``HS*`` algorithms), per-tenant ``TenantIdentityProvider`` configs,
+and backwards-compatible env-var ``OIDC_*`` configuration.
 """
 import base64
 import hashlib
@@ -40,8 +30,47 @@ User = get_user_model()
 
 _discovery_cache = {}
 
+ALLOWED_OIDC_ALGORITHMS = frozenset({'RS256', 'ES256', 'PS256'})
 
-def _get_config():
+_VALID_SHORT_ROLES = (
+    'admin',
+    'operator',
+    'security_policy_author',
+    'approver',
+    'incident_responder',
+    'finops_analyst',
+    'auditor',
+    'viewer',
+)
+
+
+def _get_config(tenant_id: str = None):
+    if tenant_id:
+        from zentinelle.models.identity import TenantIdentityProvider
+        idp = TenantIdentityProvider.objects.filter(
+            tenant_id=tenant_id,
+            protocol=TenantIdentityProvider.Protocol.OIDC,
+            enabled=True,
+        ).first()
+        if idp is not None:
+            return {
+                'discovery_url': idp.discovery_url,
+                'client_id': idp.client_id,
+                'client_secret': idp.client_secret,
+                'redirect_uri': os.environ.get('OIDC_REDIRECT_URI', ''),
+                'scopes': os.environ.get('OIDC_SCOPES', 'openid email profile'),
+                'tenant_claim': idp.tenant_claim or 'org_id',
+                'role_claim': idp.role_claim or 'role',
+                'groups_claim': os.environ.get('OIDC_GROUPS_CLAIM', 'cognito:groups'),
+                'group_role_mapping': idp.role_mapping or '',
+                'default_role': os.environ.get('OIDC_DEFAULT_ROLE', ''),
+                'expected_tenant': idp.tenant_id,
+                'post_login_url': os.environ.get('OIDC_POST_LOGIN_URL', '/'),
+                'issuer_override': idp.issuer or '',
+                'require_mfa': idp.require_mfa,
+                'from_tenant_idp': True,
+            }
+
     return {
         'discovery_url': os.environ.get('OIDC_DISCOVERY_URL', ''),
         'client_id': os.environ.get('OIDC_CLIENT_ID', ''),
@@ -55,6 +84,9 @@ def _get_config():
         'default_role': os.environ.get('OIDC_DEFAULT_ROLE', ''),
         'expected_tenant': os.environ.get('OIDC_EXPECTED_TENANT', ''),
         'post_login_url': os.environ.get('OIDC_POST_LOGIN_URL', '/'),
+        'issuer_override': '',
+        'require_mfa': False,
+        'from_tenant_idp': False,
     }
 
 
@@ -62,31 +94,47 @@ def _identity_role(claims: dict, config: dict) -> str:
     """Map validated group claims; configured allowlists must fail closed."""
     raw_mapping = config.get('group_role_mapping', '')
     if raw_mapping:
-        try:
-            mapping = json.loads(raw_mapping)
-        except (TypeError, ValueError) as exc:
-            raise ValueError('Invalid OIDC group role mapping') from exc
-        roles = ('admin', 'operator', 'viewer')
+        if isinstance(raw_mapping, dict):
+            mapping = raw_mapping
+        else:
+            try:
+                mapping = json.loads(raw_mapping)
+            except (TypeError, ValueError) as exc:
+                raise ValueError('Invalid OIDC group role mapping') from exc
         if (not isinstance(mapping, dict) or not mapping
-                or any(not isinstance(group, str) or not group or role not in roles
+                or any(not isinstance(group, str) or not group or role not in _VALID_SHORT_ROLES
                        for group, role in mapping.items())):
             raise ValueError('Invalid OIDC group role mapping')
         groups = claims.get(config.get('groups_claim', 'cognito:groups'), [])
         if not isinstance(groups, list) or any(not isinstance(group, str) for group in groups):
             raise ValueError('Invalid OIDC groups claim')
-        for role in roles:
+        for role in _VALID_SHORT_ROLES:
             if any(mapping.get(group) == role for group in groups):
                 return role
         # Opt-in base role for identities in no mapped group. Never admin:
         # admin only ever comes from a mapped group.
         default_role = config.get('default_role', '')
         if default_role:
-            if default_role not in ('operator', 'viewer'):
+            if default_role not in _VALID_SHORT_ROLES or default_role == 'admin':
                 raise ValueError('Invalid OIDC default role')
             return default_role
         raise ValueError('Identity has no authorized group')
     role = claims.get(config['role_claim'], '')
     return role if isinstance(role, str) else ''
+
+
+def _jwk_to_key(jwk_dict: dict, alg: str):
+    """Construct a PyJWT key object from a JWK dict for RS256, ES256, or PS256."""
+    kty = (jwk_dict.get('kty') or '').upper()
+    if alg == 'ES256' or kty == 'EC':
+        if kty and kty != 'EC':
+            raise ValueError(f'JWK kty={kty} incompatible with alg={alg}')
+        return jwt.algorithms.ECAlgorithm.from_jwk(jwk_dict)
+    if alg in ('RS256', 'PS256') or kty == 'RSA':
+        if kty and kty != 'RSA':
+            raise ValueError(f'JWK kty={kty} incompatible with alg={alg}')
+        return jwt.algorithms.RSAAlgorithm.from_jwk(jwk_dict)
+    raise ValueError(f'Unsupported JWK key type: {kty}')
 
 
 def _cached_document(url: str, refresh: bool = False) -> dict:
@@ -112,7 +160,8 @@ class OIDCLoginView(View):
     """Redirect to the OIDC provider's authorization endpoint."""
 
     def get(self, request):
-        config = _get_config()
+        tenant_id = request.GET.get('tenant_id', '').strip() or None
+        config = _get_config(tenant_id=tenant_id)
         if not config['discovery_url'] or not config['client_id']:
             return JsonResponse({'error': 'OIDC not configured'}, status=501)
 
@@ -122,9 +171,12 @@ class OIDCLoginView(View):
         verifier = secrets.token_urlsafe(64)
         request.session['oidc_verifier'] = verifier
         request.session['oidc_started_at'] = time.time()
-
         request.session['oidc_state'] = state
         request.session['oidc_nonce'] = nonce
+        if tenant_id:
+            request.session['oidc_tenant_id'] = tenant_id
+        else:
+            request.session.pop('oidc_tenant_id', None)
 
         params = {
             'response_type': 'code',
@@ -145,7 +197,12 @@ class OIDCCallbackView(View):
     """Handle the OIDC callback: exchange code, validate token, create session."""
 
     def get(self, request):
-        config = _get_config()
+        tenant_id = (
+            request.session.pop('oidc_tenant_id', '')
+            or request.GET.get('tenant_id', '').strip()
+            or None
+        )
+        config = _get_config(tenant_id=tenant_id)
         error = request.GET.get('error')
         if error:
             return JsonResponse({'error': error, 'description': request.GET.get('error_description', '')}, status=400)
@@ -202,37 +259,45 @@ class OIDCCallbackView(View):
             return JsonResponse({'error': 'Account is disabled'}, status=403)
         login(request, user)
 
+        resolved_tenant = config.get('expected_tenant') or claims.get(config['tenant_claim'], '')
+        if resolved_tenant:
+            request.session['active_tenant_id'] = str(resolved_tenant)
+
         request.session.pop('oidc_state', None)
         request.session.pop('oidc_nonce', None)
 
         return redirect(config['post_login_url'])
 
     def _validate_id_token(self, id_token: str, config: dict, discovery: dict) -> dict:
-        jwks = _get_jwks(discovery['jwks_uri'])
-
         header = jwt.get_unverified_header(id_token)
+        alg = header.get('alg', '')
+        if not isinstance(alg, str) or alg not in ALLOWED_OIDC_ALGORITHMS:
+            raise ValueError(f'Unsupported or disallowed JWT algorithm: {alg!r}')
+
         kid = header.get('kid')
+        jwks = _get_jwks(discovery['jwks_uri'])
 
         key = None
         for k in jwks.get('keys', []):
             if k.get('kid') == kid:
-                key = jwt.algorithms.RSAAlgorithm.from_jwk(k)
+                key = _jwk_to_key(k, alg)
                 break
 
         if key is None:
             for k in _get_jwks(discovery['jwks_uri'], refresh=True).get('keys', []):
                 if k.get('kid') == kid:
-                    key = jwt.algorithms.RSAAlgorithm.from_jwk(k)
+                    key = _jwk_to_key(k, alg)
                     break
         if key is None:
             raise ValueError(f'No matching JWK for kid={kid}')
 
+        expected_issuer = config.get('issuer_override') or discovery['issuer']
         claims = jwt.decode(
             id_token,
             key=key,
-            algorithms=['RS256'],
+            algorithms=[alg],
             audience=config['client_id'],
-            issuer=discovery['issuer'],
+            issuer=expected_issuer,
             options={'require': ['iss', 'sub', 'aud', 'exp', 'iat', 'nonce']},
         )
         if isinstance(claims['aud'], list) and len(claims['aud']) > 1:
@@ -243,23 +308,29 @@ class OIDCCallbackView(View):
         return claims
 
     def _provision_user(self, claims: dict, config: dict):
-        from zentinelle.auth.roles import (ROLE_ADMIN, ROLE_OPERATOR,
-                                           ROLE_VIEWER, assign_role)
+        from zentinelle.auth.roles import (ROLE_VIEWER, assign_role,
+                                           normalize_role)
+        from zentinelle.models.identity import TenantMembership
 
         email = claims.get('email', '')
         sub = claims.get('sub', '')
 
         # Extract tenant and role from claims using configured claim names
-        tenant_id = claims.get(config['tenant_claim'], '')
+        claim_tenant_id = claims.get(config['tenant_claim'], '')
         role = _identity_role(claims, config)
 
         issuer = claims.get('iss', '')
         if not issuer or not sub:
             raise ValueError('Issuer and subject are required')
-        if tenant_id and not config.get('expected_tenant'):
+        if claim_tenant_id and not config.get('expected_tenant'):
             raise ValueError('Configure OIDC_EXPECTED_TENANT before accepting tenant-bearing identities')
-        if config.get('expected_tenant') and tenant_id != config['expected_tenant']:
-            raise ValueError('Tenant is not authorized')
+        if config.get('expected_tenant'):
+            # When using a per-tenant IdP, allow either matching claim or absent tenant claim
+            if claim_tenant_id and claim_tenant_id != config['expected_tenant']:
+                raise ValueError('Tenant is not authorized')
+            if not config.get('from_tenant_idp') and claim_tenant_id != config['expected_tenant']:
+                raise ValueError('Tenant is not authorized')
+        tenant_id = config.get('expected_tenant') or claim_tenant_id
         is_admin = role == 'admin'
 
         # Email is a profile attribute, never an account-linking credential.
@@ -283,14 +354,22 @@ class OIDCCallbackView(View):
             user.is_superuser = False
             user.save(update_fields=['email', 'first_name', 'last_name', 'is_staff', 'is_superuser'])
 
-        # Assign Zentinelle RBAC role based on OIDC claim
-        role_map = {'admin': ROLE_ADMIN, 'operator': ROLE_OPERATOR, 'viewer': ROLE_VIEWER}
-        assign_role(user, role_map.get(role, ROLE_VIEWER))
+        canonical_role = normalize_role(role) or ROLE_VIEWER
+        assign_role(user, canonical_role)
+
+        if tenant_id:
+            TenantMembership.objects.update_or_create(
+                user_id=str(user.pk),
+                tenant_id=str(tenant_id),
+                defaults={
+                    'role': canonical_role,
+                    'is_active': True,
+                },
+            )
+
         if created:
             user.set_unusable_password()
             user.save(update_fields=['password'])
-
-        if created:
-            logger.info('OIDC: provisioned new user %s (tenant=%s, role=%s)', username, tenant_id, role)
+            logger.info('OIDC: provisioned new user %s (tenant=%s, role=%s)', username, tenant_id, canonical_role)
 
         return user

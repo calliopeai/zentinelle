@@ -38,10 +38,14 @@ from zentinelle.models.compliance import (ComplianceAlert,
 from zentinelle.models.control_evidence import ControlEvidence
 # Agent-level models
 from zentinelle.models.endpoint import AgentEndpoint
+from zentinelle.models.enrollment import EnrollmentToken
 from zentinelle.models.event import Event
 from zentinelle.models.event_outbox import EventDeliveryOutbox
 # Registered gateways (#380)
 from zentinelle.models.gateway import GatewayCredential, GatewayRegistration
+# Enterprise Identity (multi-tenant membership, IdP, MFA, SCIM)
+from zentinelle.models.identity import (SCIMToken, TenantIdentityProvider,
+                                        TenantMembership, UserMFADevice)
 # Client Cove Integration
 from zentinelle.models.integration import ClientCoveIntegration
 # Zentinelle License & Agent Entitlements
@@ -181,4 +185,10 @@ __all__ = [
     'EnrollmentCode',
     'AstroliftInstall',
     'AstroliftCluster',
+    # Enterprise Identity & Enrollment
+    'TenantMembership',
+    'TenantIdentityProvider',
+    'UserMFADevice',
+    'SCIMToken',
+    'EnrollmentToken',
 ]

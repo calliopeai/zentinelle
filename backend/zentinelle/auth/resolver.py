@@ -169,8 +169,6 @@ class StandaloneTenantResolver(TenantResolver):
     def _validate_platform_key(self, raw: str) -> AuthContext:
         """Look up an APIKey record by prefix, verify with bcrypt."""
         try:
-            from django.utils import timezone
-
             from zentinelle.models.api_key import APIKey
 
             candidates = APIKey.objects.filter(
@@ -179,8 +177,8 @@ class StandaloneTenantResolver(TenantResolver):
             )
 
             for key_obj in candidates:
-                # Check expiry
-                if key_obj.expires_at and key_obj.expires_at < timezone.now():
+                # Check expiry and rotation grace expiry
+                if not key_obj.is_active:
                     continue
                 if APIKey.verify_api_key(raw, key_obj.key_hash):
                     key_obj.record_usage()
@@ -231,9 +229,14 @@ class StandaloneTenantResolver(TenantResolver):
             username, _, password = decoded.partition(":")
             user = authenticate(username=username, password=password)
             if user and user.is_active:
+                from zentinelle.models.identity import TenantMembership
+                membership = TenantMembership.objects.filter(
+                    user_id=str(user.pk), is_active=True
+                ).order_by('-is_default', 'created_at').first()
+                resolved_tenant = membership.tenant_id if membership else "default"
                 return AuthContext(
                     valid=True,
-                    tenant_id="default",
+                    tenant_id=resolved_tenant,
                     user_id=str(user.pk),
                     scopes=["admin"] if user.is_staff else ["user"],
                 )

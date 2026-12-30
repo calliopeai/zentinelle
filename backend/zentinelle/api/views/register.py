@@ -26,18 +26,60 @@ logger = logging.getLogger(__name__)
 
 class BootstrapTokenPermission(BasePermission):
     """
-    Permission class that validates bootstrap tokens for agent registration.
+    Permission class for agent registration supporting three credential flows:
 
-    Validates database-issued ``BootstrapToken`` records first, then falls
-    back to HMAC verification using ``ZENTINELLE_BOOTSTRAP_SECRET`` (refusing
-    known dev placeholder secrets in production).
-
-    Required header: X-Zentinelle-Bootstrap: <bootstrap_token>
+    1. Short-lived single-use ``EnrollmentToken`` (``enrollment_token`` body field
+       or ``X-Zentinelle-Enrollment-Token`` header).
+    2. Cryptographic workload attestation (``attestation`` body object with
+       ``method`` in ``k8s_sa`` | ``spiffe_jwt`` | ``aws_sts``).
+    3. Legacy ``BootstrapToken`` DB records or static HMAC bootstrap tokens in
+       ``X-Zentinelle-Bootstrap`` (static HMAC can be disabled via
+       ``ZENTINELLE_ALLOW_STATIC_BOOTSTRAP=False``).
     """
 
-    message = 'Invalid or missing bootstrap token.'
+    message = 'Invalid or missing registration credential.'
 
     def has_permission(self, request, view):
+        from collections.abc import Mapping
+
+        raw_data = getattr(request, 'data', None)
+        data = raw_data if isinstance(raw_data, Mapping) else {}
+
+        # 1. Single-use EnrollmentToken
+        enrollment_token = (
+            request.META.get('HTTP_X_ZENTINELLE_ENROLLMENT_TOKEN', '')
+            or data.get('enrollment_token', '')
+        )
+        if enrollment_token:
+            from zentinelle.models.enrollment import EnrollmentToken
+            agent_type = data.get('agent_type')
+            tenant_id, _ = EnrollmentToken.consume(str(enrollment_token).strip(), agent_type=agent_type)
+            if tenant_id:
+                request._zentinelle_tenant_id = tenant_id
+                request._zentinelle_auth_method = 'enrollment_token'
+                return True
+            return False
+
+        # 2. Cryptographic workload attestation (K8s SA JWT, SPIFFE JWT-SVID, AWS STS)
+        attestation = data.get('attestation')
+        if attestation:
+            from zentinelle.services.workload_attestation import (
+                AttestationError, WorkloadAttestationService)
+            tenant_id = data.get('tenant_id')
+            try:
+                result = WorkloadAttestationService().verify(
+                    attestation=attestation,
+                    tenant_id=tenant_id,
+                )
+            except AttestationError as exc:
+                logger.warning('Workload attestation failed during register: %s', exc)
+                return False
+            request._zentinelle_tenant_id = result.tenant_id
+            request._zentinelle_attestation = result
+            request._zentinelle_auth_method = f'attestation:{result.method}'
+            return True
+
+        # 3. Legacy BootstrapToken (DB-issued or static HMAC)
         bootstrap_token = request.META.get('HTTP_X_ZENTINELLE_BOOTSTRAP', '')
 
         if not bootstrap_token or not bootstrap_token.startswith('bt_'):
@@ -48,18 +90,30 @@ class BootstrapTokenPermission(BasePermission):
         tenant_id, record = BootstrapToken.validate(bootstrap_token)
         if tenant_id:
             request._zentinelle_tenant_id = tenant_id
+            request._zentinelle_auth_method = 'bootstrap_token'
             return True
         # A database token that is revoked, expired or used up stays refused;
         # it never gets a second chance as an HMAC token.
         if BootstrapToken.is_issued(bootstrap_token):
             return False
 
-        # Fall back to HMAC validation (simple deployments)
+        # Fall back to HMAC validation unless explicitly disabled
         return self._validate_hmac(request, bootstrap_token)
 
     @staticmethod
     def _validate_hmac(request, bootstrap_token):
         import os
+
+        from django.conf import settings
+
+        allow_static = getattr(settings, 'ZENTINELLE_ALLOW_STATIC_BOOTSTRAP', None)
+        if allow_static is None:
+            env_val = os.environ.get('ZENTINELLE_ALLOW_STATIC_BOOTSTRAP', 'true').strip().lower()
+            allow_static = env_val not in ('0', 'false', 'no')
+        if not allow_static:
+            logger.warning('Static HMAC bootstrap registration is disabled (ZENTINELLE_ALLOW_STATIC_BOOTSTRAP=False)')
+            return False
+
         try:
             parts = bootstrap_token.split('_', 2)
             if len(parts) != 3:
@@ -75,8 +129,6 @@ class BootstrapTokenPermission(BasePermission):
                     'ZENTINELLE_BOOTSTRAP_SECRET not set; bootstrap registration disabled'
                 )
                 return False
-
-            from django.conf import settings
 
             from config.secret_guard import PLACEHOLDERS
             if not getattr(settings, 'DEBUG', False) and secret.strip().lower() in PLACEHOLDERS:
@@ -96,6 +148,7 @@ class BootstrapTokenPermission(BasePermission):
                 return False
 
             request._zentinelle_tenant_id = tenant_id
+            request._zentinelle_auth_method = 'bootstrap_hmac'
             return True
 
         except (ValueError, IndexError):
@@ -141,6 +194,12 @@ class RegisterView(APIView):
             except ValueError as exc:
                 return Response({'error': str(exc)}, status=400)
         metadata['taxonomy'] = taxonomy
+        auth_method = getattr(request, '_zentinelle_auth_method', None)
+        if auth_method:
+            metadata['registration_auth_method'] = auth_method
+        attestation_result = getattr(request, '_zentinelle_attestation', None)
+        if attestation_result is not None:
+            metadata['workload_identity'] = attestation_result.workload_id
 
         # Generate agent_id if not provided
         agent_id = data.get('agent_id')

@@ -46,6 +46,23 @@ def user_has_org_access(user, org_id) -> bool:
     if not user or not getattr(user, 'is_authenticated', False):
         return False
 
+    # Multi-tenant membership check: if the Django user has TenantMembership
+    # rows, enforce strict membership isolation (superusers still span tenants).
+    pk = getattr(user, 'pk', None)
+    if pk and hasattr(user, 'groups') and not getattr(user, 'is_superuser', False):
+        from django.db.utils import OperationalError, ProgrammingError
+
+        from zentinelle.models.identity import TenantMembership
+        try:
+            if TenantMembership.objects.filter(user_id=str(pk)).exists():
+                return TenantMembership.objects.filter(
+                    user_id=str(pk),
+                    tenant_id=str(org_id),
+                    is_active=True,
+                ).exists()
+        except (OperationalError, ProgrammingError):
+            pass
+
     # The tenant comparison comes first, and the role check is only reached for
     # a Django user. `can_admin` reads `user.groups`, which an agent key's
     # `ZentinelleAgentUser` does not have — asking it raises AttributeError,
@@ -91,11 +108,12 @@ def filter_by_org(queryset, user, org_field='tenant_id', global_view=False, orga
     return queryset.none()
 
 
-def get_request_tenant_id(user):
+def get_request_tenant_id(user, request=None):
     """
     Get the tenant_id for the current request user.
-    - ZentinelleAgentUser (API key auth): returns user.tenant_id
-    - Django user (session auth): returns stable default tenant
+    - ZentinelleAgentUser / ZentinelleServiceUser: returns user.tenant_id
+    - Django user with TenantMembership rows: returns active/default membership tenant_id
+    - Django user without TenantMembership rows: returns stable default tenant
     - Unauthenticated: returns None
     """
     if not user or not getattr(user, 'is_authenticated', False):
@@ -103,7 +121,8 @@ def get_request_tenant_id(user):
     if hasattr(user, 'tenant_id') and not hasattr(user, 'is_staff'):
         return user.tenant_id
     if can_view(user):
-        return "00000000-0000-0000-0000-000000000001"
+        from zentinelle.api.auth import resolve_user_tenant_id
+        return resolve_user_tenant_id(user, request=request)
     return None
 
 
