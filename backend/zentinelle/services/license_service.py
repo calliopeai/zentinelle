@@ -1,13 +1,13 @@
 """
-License Service - Handles license generation and validation.
+License Service - Handles license validation.
 
-Supports three modes:
-1. Dev Mode - CALLIOPE_DEV_MODE=true bypasses license
-2. Connected Mode - Online validation via API
-3. Air-Gapped Mode - Offline validation via signed license token
+Supports two active modes:
+1. Dev Mode - Only when Django ``settings.DEBUG`` is True and
+   ``CALLIOPE_DEV_MODE`` / ``ALLOW_DEV_LICENSE_FALLBACK`` is enabled.
+2. Connected Mode - Online validation via database lookup.
 
-For air-gapped deployments, licenses are signed with HMAC-SHA256.
-The signature ensures the license hasn't been tampered with.
+Offline HMAC tokens were retired in #262 and are always refused.
+Enterprise capabilities are governed solely by ``zentinelle.extensions``.
 """
 import logging
 import os
@@ -63,8 +63,41 @@ class LicenseService:
 
     @property
     def is_dev_mode(self) -> bool:
-        """Check if running in dev mode."""
-        return os.environ.get('CALLIOPE_DEV_MODE', '').lower() in ('true', '1', 'yes')
+        """Check if running in dev mode.
+
+        Fails closed in production (``settings.DEBUG`` is False): neither
+        ``CALLIOPE_DEV_MODE`` nor ``ALLOW_DEV_LICENSE_FALLBACK`` can bypass
+        license validation when ``DEBUG`` is False.
+        """
+        from django.conf import settings
+
+        env_opted_in = (
+            os.environ.get('CALLIOPE_DEV_MODE', '').lower() in ('true', '1', 'yes')
+            or os.environ.get('ALLOW_DEV_LICENSE_FALLBACK', '').lower() in ('true', '1', 'yes')
+            or bool(getattr(settings, 'ALLOW_DEV_LICENSE_FALLBACK', False))
+        )
+        if not env_opted_in:
+            return False
+        if not getattr(settings, 'DEBUG', False):
+            logger.warning(
+                'Dev license fallback requested via CALLIOPE_DEV_MODE / '
+                'ALLOW_DEV_LICENSE_FALLBACK, but settings.DEBUG is False; '
+                'refusing permissive dev fallback in production.'
+            )
+            return False
+        return True
+
+    @staticmethod
+    def _filter_license_features(raw_features) -> list:
+        from zentinelle.extensions import filter_capabilities
+
+        if isinstance(raw_features, dict):
+            candidates = [k for k, v in raw_features.items() if v]
+        elif isinstance(raw_features, (list, tuple)):
+            candidates = list(raw_features)
+        else:
+            return []
+        return filter_capabilities(candidates)
 
     def _get_entitled_tools(self, tenant_id) -> list:
         """
@@ -135,6 +168,7 @@ class LicenseService:
                         f"License {license_obj.id} validation failed ({error}) "
                         f"but in grace period ({grace_status.days_remaining} days remaining)"
                     )
+                    filtered_features = self._filter_license_features(license_obj.features)
                     return LicenseValidationResult(
                         is_valid=True,  # Allow access during grace period
                         mode='connected',
@@ -143,10 +177,10 @@ class LicenseService:
                             'license_key': license_obj.license_key,
                             'org_id': str(license_obj.tenant_id),
                             'license_type': license_obj.license_type,
-                            'features': license_obj.features,
+                            'features': filtered_features,
                         },
                         org_id=str(license_obj.tenant_id),
-                        features=list(license_obj.features.keys()) if isinstance(license_obj.features, dict) else license_obj.features,
+                        features=filtered_features,
                         expires_at=license_obj.valid_until,
                         in_grace_period=True,
                         grace_period_info=grace_status.to_dict()
@@ -166,6 +200,7 @@ class LicenseService:
             if license_obj.grace_period_started:
                 grace_service.end_grace_period(license_obj)
 
+            filtered_features = self._filter_license_features(license_obj.features)
             return LicenseValidationResult(
                 is_valid=True,
                 mode='connected',
@@ -173,10 +208,10 @@ class LicenseService:
                     'license_key': license_obj.license_key,
                     'org_id': str(license_obj.tenant_id),
                     'license_type': license_obj.license_type,
-                    'features': license_obj.features,
+                    'features': filtered_features,
                 },
                 org_id=str(license_obj.tenant_id),
-                features=list(license_obj.features.keys()) if isinstance(license_obj.features, dict) else license_obj.features,
+                features=filtered_features,
                 expires_at=license_obj.valid_until,
                 in_grace_period=False,
                 grace_period_info=None
@@ -210,14 +245,16 @@ class LicenseService:
         Returns:
             LicenseValidationResult with validation status
         """
-        # Check dev mode first
+        # Check dev mode first (only active when settings.DEBUG is True)
         if self.is_dev_mode:
+            from zentinelle.extensions import get_edition_info
+
             logger.info("License validation: DEV MODE enabled")
             return LicenseValidationResult(
                 is_valid=True,
                 mode='dev',
                 license_data={'dev_mode': True},
-                features=['*'],  # All features in dev mode
+                features=get_edition_info()['capabilities'],
             )
 
         # An offline token is no longer accepted. A deployment still setting

@@ -166,6 +166,31 @@ def discover_extensions(
     return descriptors
 
 
+def is_enterprise_capability(capability: str) -> bool:
+    """Return True if *capability* requires an Enterprise extension plugin."""
+    if not capability:
+        return False
+    cleaned = capability.strip()
+    return (
+        cleaned == '*'
+        or cleaned in ENTERPRISE_CAPABILITY_KEYS
+        or cleaned.startswith('enterprise.')
+    )
+
+
+def _extension_grants_capability(ext: ExtensionDescriptor, capability: str) -> bool:
+    """Return True if *ext* is allowed to grant *capability*.
+
+    Wildcard ``*`` is never a valid capability. Enterprise capabilities may
+    only be granted by extensions declaring ``edition == 'enterprise'``.
+    """
+    if not capability or capability == '*':
+        return False
+    if is_enterprise_capability(capability) and ext.edition != 'enterprise':
+        return False
+    return capability in ext.capabilities
+
+
 def get_edition_info(
     *,
     extensions: Iterable[ExtensionDescriptor] | None = None,
@@ -175,7 +200,9 @@ def get_edition_info(
     is_enterprise = any(ext.edition == 'enterprise' for ext in resolved)
     capabilities: set[str] = set(MIT_CORE_CAPABILITIES)
     for ext in resolved:
-        capabilities.update(ext.capabilities)
+        for cap in ext.capabilities:
+            if _extension_grants_capability(ext, cap):
+                capabilities.add(cap)
 
     return {
         'edition': 'enterprise' if is_enterprise else 'core',
@@ -190,9 +217,36 @@ def has_capability(
     extensions: Iterable[ExtensionDescriptor] | None = None,
 ) -> bool:
     """Return True if *capability* is provided by MIT Core or a loaded extension."""
-    if not capability:
+    if not capability or capability == '*':
         return False
     if capability in MIT_CORE_CAPABILITIES:
         return True
     resolved = discover_extensions() if extensions is None else extensions
-    return any(capability in ext.capabilities for ext in resolved)
+    return any(_extension_grants_capability(ext, capability) for ext in resolved)
+
+
+def filter_capabilities(
+    features: Iterable[str],
+    *,
+    extensions: Iterable[ExtensionDescriptor] | None = None,
+) -> list[str]:
+    """Filter a feature list against the ``zentinelle.extensions`` seam.
+
+    ``zentinelle.extensions`` is the single source of truth for Enterprise
+    capabilities. Legacy license records or config dictionaries must never
+    fail-open by granting ``enterprise.*`` capabilities or wildcard ``*``
+    when no matching Enterprise extension plugin is registered.
+    """
+    resolved = list(discover_extensions() if extensions is None else extensions)
+    filtered: list[str] = []
+    for raw in features:
+        if not isinstance(raw, str):
+            continue
+        cap = raw.strip()
+        if not cap or cap == '*':
+            continue
+        if is_enterprise_capability(cap) and not has_capability(cap, extensions=resolved):
+            continue
+        if cap not in filtered:
+            filtered.append(cap)
+    return filtered
