@@ -125,7 +125,7 @@ def _deprovision_user_in_tenant(user, membership: TenantMembership):
     membership.save(update_fields=['is_active', 'updated_at'])
 
     has_other_active = TenantMembership.objects.filter(
-        user=user,
+        user_id=str(user.pk),
         is_active=True,
     ).exists()
     if not has_other_active and user.is_active:
@@ -139,6 +139,18 @@ def _deprovision_user_in_tenant(user, membership: TenantMembership):
     )
 
 
+def _users_by_id(memberships) -> dict:
+    pks = []
+    for m in memberships:
+        try:
+            pks.append(int(m.user_id))
+        except (TypeError, ValueError):
+            pks.append(m.user_id)
+    if not pks:
+        return {}
+    return {str(u.pk): u for u in User.objects.filter(pk__in=pks)}
+
+
 class SCIMUsersView(APIView):
     """SCIM 2.0 /Users collection endpoint scoped to the authenticated tenant."""
 
@@ -147,15 +159,24 @@ class SCIMUsersView(APIView):
 
     def get(self, request):
         tenant_id = request.scim_tenant_id
-        memberships = TenantMembership.objects.select_related('user').filter(tenant_id=tenant_id)
+        memberships = list(TenantMembership.objects.filter(tenant_id=tenant_id))
+        user_map = _users_by_id(memberships)
 
         scim_filter = request.GET.get('filter', '').strip()
+        target_username = None
         if scim_filter:
             match = re.match(r'^userName\s+eq\s+"([^"]+)"$', scim_filter, re.IGNORECASE)
             if match:
-                memberships = memberships.filter(user__username=match.group(1))
+                target_username = match.group(1)
 
-        resources = [_serialize_scim_user(m.user, m) for m in memberships]
+        resources = []
+        for m in memberships:
+            u = user_map.get(str(m.user_id))
+            if u is None:
+                continue
+            if target_username is not None and u.username != target_username:
+                continue
+            resources.append(_serialize_scim_user(u, m))
         return Response({
             'schemas': [SCIM_LIST_SCHEMA],
             'totalResults': len(resources),
@@ -202,7 +223,7 @@ class SCIMUsersView(APIView):
 
         assign_role(user, role)
         membership, _ = TenantMembership.objects.update_or_create(
-            user=user,
+            user_id=str(user.pk),
             tenant_id=tenant_id,
             defaults={'role': role, 'is_active': active},
         )
@@ -219,24 +240,29 @@ class SCIMUserDetailView(APIView):
     authentication_classes = [SCIMBearerAuthentication]
     permission_classes = [IsSCIMAuthenticated]
 
-    def _get_membership(self, request, user_id):
-        return TenantMembership.objects.select_related('user').filter(
+    def _get_membership_and_user(self, request, user_id):
+        membership = TenantMembership.objects.filter(
             tenant_id=request.scim_tenant_id,
-            user_id=user_id,
+            user_id=str(user_id),
         ).first()
+        if membership is None:
+            return None, None
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            return None, None
+        return membership, user
 
     def get(self, request, user_id):
-        membership = self._get_membership(request, user_id)
+        membership, user = self._get_membership_and_user(request, user_id)
         if membership is None:
             return Response({'detail': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
-        return Response(_serialize_scim_user(membership.user, membership))
+        return Response(_serialize_scim_user(user, membership))
 
     def put(self, request, user_id):
-        membership = self._get_membership(request, user_id)
+        membership, user = self._get_membership_and_user(request, user_id)
         if membership is None:
             return Response({'detail': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        user = membership.user
         data = request.data
         name = data.get('name') or {}
         if 'givenName' in name:
@@ -266,11 +292,10 @@ class SCIMUserDetailView(APIView):
         return Response(_serialize_scim_user(user, membership))
 
     def patch(self, request, user_id):
-        membership = self._get_membership(request, user_id)
+        membership, user = self._get_membership_and_user(request, user_id)
         if membership is None:
             return Response({'detail': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        user = membership.user
         operations = request.data.get('Operations') or []
         deprovision = False
 
@@ -312,11 +337,11 @@ class SCIMUserDetailView(APIView):
         return Response(_serialize_scim_user(user, membership))
 
     def delete(self, request, user_id):
-        membership = self._get_membership(request, user_id)
+        membership, user = self._get_membership_and_user(request, user_id)
         if membership is None:
             return Response({'detail': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        _deprovision_user_in_tenant(membership.user, membership)
+        _deprovision_user_in_tenant(user, membership)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -329,17 +354,19 @@ class SCIMGroupsView(APIView):
     def get(self, request):
         tenant_id = request.scim_tenant_id
         memberships = list(
-            TenantMembership.objects.select_related('user').filter(
+            TenantMembership.objects.filter(
                 tenant_id=tenant_id, is_active=True
             )
         )
+        user_map = _users_by_id(memberships)
         resources = []
         for role_name in ALL_ROLES:
-            members = [
-                {'value': str(m.user.pk), 'display': m.user.username}
-                for m in memberships
-                if m.role == role_name
-            ]
+            members = []
+            for m in memberships:
+                if m.role == role_name:
+                    u = user_map.get(str(m.user_id))
+                    if u is not None:
+                        members.append({'value': str(u.pk), 'display': u.username})
             resources.append({
                 'schemas': [SCIM_GROUP_SCHEMA],
                 'id': role_name,
@@ -369,14 +396,15 @@ class SCIMGroupsView(APIView):
         updated = []
         for member in members:
             uid = member.get('value') if isinstance(member, dict) else member
-            membership = TenantMembership.objects.select_related('user').filter(
-                tenant_id=tenant_id, user_id=uid, is_active=True
+            membership = TenantMembership.objects.filter(
+                tenant_id=tenant_id, user_id=str(uid), is_active=True
             ).first()
-            if membership is not None:
+            user = User.objects.filter(pk=uid).first() if membership is not None else None
+            if membership is not None and user is not None:
                 membership.role = canonical_role
                 membership.save(update_fields=['role', 'updated_at'])
-                assign_role(membership.user, canonical_role)
-                updated.append({'value': str(membership.user.pk), 'display': membership.user.username})
+                assign_role(user, canonical_role)
+                updated.append({'value': str(user.pk), 'display': user.username})
 
         return Response(
             {

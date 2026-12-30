@@ -43,7 +43,7 @@ class IdentityTenantsView(APIView):
 
     def get(self, request):
         memberships = TenantMembership.objects.filter(
-            user=request.user,
+            user_id=str(request.user.pk),
             is_active=True,
         ).order_by('-is_default', 'created_at')
         active_tenant_id = get_tenant_id_from_request(request)
@@ -77,7 +77,7 @@ class IdentityTenantSwitchView(APIView):
             )
 
         membership = TenantMembership.objects.filter(
-            user=request.user,
+            user_id=str(request.user.pk),
             tenant_id=tenant_id,
             is_active=True,
         ).first()
@@ -213,7 +213,7 @@ class MFAEnrollView(APIView):
         plaintext_codes, hashed_codes = generate_recovery_codes()
 
         device = UserMFADevice.objects.create(
-            user=request.user,
+            user_id=str(request.user.pk),
             name=name,
             secret=secret,
             is_active=False,
@@ -244,7 +244,7 @@ class MFAVerifyView(APIView):
         code = str(request.data.get('code', '')).strip()
         recovery_code = str(request.data.get('recovery_code', '')).strip()
 
-        qs = UserMFADevice.objects.filter(user=request.user)
+        qs = UserMFADevice.objects.filter(user_id=str(request.user.pk))
         if device_id:
             device = qs.filter(id=device_id).first()
         else:
@@ -295,7 +295,7 @@ class MFADisableView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        device = UserMFADevice.objects.filter(user=request.user, is_active=True).first()
+        device = UserMFADevice.objects.filter(user_id=str(request.user.pk), is_active=True).first()
         if device is None:
             return Response({'error': 'No active MFA device'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -315,7 +315,7 @@ class MFADisableView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        UserMFADevice.objects.filter(user=request.user).delete()
+        UserMFADevice.objects.filter(user_id=str(request.user.pk)).delete()
         request.session.pop('mfa_verified', None)
         return Response({'disabled': True})
 

@@ -109,7 +109,7 @@ def _membership_role(user, tenant_id=None) -> str:
         return ''
     try:
         from zentinelle.models.identity import TenantMembership
-        active = TenantMembership.objects.filter(user_id=pk, is_active=True)
+        active = TenantMembership.objects.filter(user_id=str(pk), is_active=True)
         target_tenant = tenant_id or getattr(user, '_active_tenant_id', None)
         if target_tenant:
             membership = active.filter(tenant_id=str(target_tenant)).first()

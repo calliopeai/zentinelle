@@ -12,6 +12,7 @@ Deployment operations are handled by the client-cove integration layer.
 import time
 
 from django.core.cache import cache
+from django.db.utils import OperationalError, ProgrammingError
 from django.utils import timezone
 from rest_framework import authentication, exceptions
 
@@ -32,17 +33,19 @@ def _get_client_ip(request) -> str:
 
 def _enforce_api_key_controls(request, record: APIKey):
     """Enforce APIKey allowed_ips CIDR allowlist (403) and rate_limit (429)."""
-    if record.allowed_ips:
+    allowed_ips = getattr(record, 'allowed_ips', None)
+    if isinstance(allowed_ips, (list, tuple)) and allowed_ips:
         client_ip = _get_client_ip(request)
         if not record.is_ip_allowed(client_ip):
             raise exceptions.PermissionDenied('IP address is not allowed for this API key')
 
-    if record.rate_limit and record.rate_limit > 0:
+    rate_limit = getattr(record, 'rate_limit', None)
+    if isinstance(rate_limit, int) and not isinstance(rate_limit, bool) and rate_limit > 0:
         bucket = int(time.time() // 60)
         cache_key = f'zentinelle:apikey_rl:{record.pk}:{bucket}'
         count = cache.get(cache_key, 0) + 1
         cache.set(cache_key, count, timeout=65)
-        if count > record.rate_limit:
+        if count > rate_limit:
             raise exceptions.Throttled(detail='API key rate limit exceeded')
 
 
@@ -64,9 +67,12 @@ def resolve_user_tenant_id(user, request=None):
     pk = getattr(user, 'pk', None)
     if pk:
         from zentinelle.models.identity import TenantMembership
-        memberships = list(
-            TenantMembership.objects.filter(user_id=pk).order_by('-is_default', 'created_at')
-        )
+        try:
+            memberships = list(
+                TenantMembership.objects.filter(user_id=str(pk)).order_by('-is_default', 'created_at')
+            )
+        except (OperationalError, ProgrammingError):
+            memberships = []
         if memberships:
             active_memberships = [m for m in memberships if m.is_active]
             if not active_memberships:

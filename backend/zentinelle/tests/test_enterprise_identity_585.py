@@ -166,7 +166,7 @@ class MultiTenantPortalMembershipTests(TestCase):
 
         self.user_a = User.objects.create_user(username='alice', password='pw')
         TenantMembership.objects.create(
-            user=self.user_a,
+            user_id=str(self.user_a.pk),
             tenant_id=self.tenant_a,
             role=ROLE_ADMIN,
             is_active=True,
@@ -175,14 +175,14 @@ class MultiTenantPortalMembershipTests(TestCase):
 
         self.user_both = User.objects.create_user(username='bob', password='pw')
         TenantMembership.objects.create(
-            user=self.user_both,
+            user_id=str(self.user_both.pk),
             tenant_id=self.tenant_a,
             role=ROLE_VIEWER,
             is_active=True,
             is_default=True,
         )
         TenantMembership.objects.create(
-            user=self.user_both,
+            user_id=str(self.user_both.pk),
             tenant_id=self.tenant_b,
             role=ROLE_AUDITOR,
             is_active=True,
@@ -408,7 +408,7 @@ class OIDCAlgorithmsAndPerTenantIdPTests(TestCase):
         self.assertEqual(cfg['expected_tenant'], 'tenant-oidc-1')
 
         user = self.view._provision_user(self.base_claims, cfg)
-        membership = TenantMembership.objects.get(user=user, tenant_id='tenant-oidc-1')
+        membership = TenantMembership.objects.get(user_id=str(user.pk), tenant_id='tenant-oidc-1')
         self.assertTrue(membership.is_active)
         self.assertEqual(membership.role, ROLE_AUDITOR)
 
@@ -461,7 +461,7 @@ class SAML2Tests(TestCase):
         self.assertEqual(data['role'], ROLE_SECURITY_POLICY_AUTHOR)
 
         user = User.objects.get(username=data['username'])
-        membership = TenantMembership.objects.get(user=user, tenant_id='tenant-saml')
+        membership = TenantMembership.objects.get(user_id=str(user.pk), tenant_id='tenant-saml')
         self.assertEqual(membership.role, ROLE_SECURITY_POLICY_AUTHOR)
         self.assertTrue(membership.is_active)
 
@@ -541,7 +541,7 @@ class SCIM2ProvisioningTests(TestCase):
 
         user.refresh_from_db()
         self.assertFalse(user.is_active)
-        self.assertFalse(TenantMembership.objects.get(user=user, tenant_id='tenant-scim-a').is_active)
+        self.assertFalse(TenantMembership.objects.get(user_id=str(user.pk), tenant_id='tenant-scim-a').is_active)
         self.assertEqual(Session.objects.count(), 0)
 
         # Existing portal session cookie is immediately invalidated
@@ -610,7 +610,7 @@ class TOTPMFATests(TestCase):
             format='json',
         )
         self.assertEqual(disable.status_code, 200)
-        self.assertFalse(UserMFADevice.objects.filter(user=self.user).exists())
+        self.assertFalse(UserMFADevice.objects.filter(user_id=str(self.user.pk)).exists())
 
 
 @override_settings(AUTH_MODE='local')
@@ -685,7 +685,7 @@ class EnrollmentAndWorkloadAttestationTests(TestCase):
         self.tenant_id = 'tenant-attest'
         self.admin = User.objects.create_user(username='attest_admin', password='pw')
         TenantMembership.objects.create(
-            user=self.admin,
+            user_id=str(self.admin.pk),
             tenant_id=self.tenant_id,
             role=ROLE_ADMIN,
             is_active=True,

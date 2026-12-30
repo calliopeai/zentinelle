@@ -1,12 +1,15 @@
 """
 Enterprise identity models for multi-tenant portal membership, per-tenant IdP
 configurations (OIDC / SAML 2.0), SCIM 2.0 provisioning tokens, and TOTP MFA.
+
+Note: zentinelle models are routed to the ``zentinelle`` database alias while
+Django's ``auth_user`` table lives on ``default``. User references therefore
+use ``user_id = CharField(...)`` rather than cross-database ForeignKeys.
 """
 import hashlib
 import secrets
 import uuid
 
-from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -17,11 +20,7 @@ class TenantMembership(Tracking):
     """Associates a Django portal user with a specific tenant and RBAC role."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name='tenant_memberships',
-    )
+    user_id = models.CharField(max_length=255, db_index=True)
     tenant_id = models.CharField(max_length=255, db_index=True)
     role = models.CharField(max_length=64, default='zentinelle_viewer')
     scoped_teams = models.JSONField(default=list, blank=True)
@@ -30,10 +29,10 @@ class TenantMembership(Tracking):
     is_default = models.BooleanField(default=False)
 
     class Meta:
-        unique_together = [('user', 'tenant_id')]
+        unique_together = [('user_id', 'tenant_id')]
         ordering = ['-is_default', 'created_at']
         indexes = [
-            models.Index(fields=['user', 'is_active']),
+            models.Index(fields=['user_id', 'is_active']),
             models.Index(fields=['tenant_id', 'is_active']),
         ]
 
@@ -83,11 +82,7 @@ class UserMFADevice(Tracking):
     """TOTP MFA device and hashed recovery codes for a portal user."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name='mfa_devices',
-    )
+    user_id = models.CharField(max_length=255, db_index=True)
     name = models.CharField(max_length=128, default='Authenticator App')
     secret = models.CharField(max_length=128)
     is_active = models.BooleanField(default=False)
@@ -98,7 +93,7 @@ class UserMFADevice(Tracking):
     class Meta:
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['user', 'is_active']),
+            models.Index(fields=['user_id', 'is_active']),
         ]
 
     def __str__(self):

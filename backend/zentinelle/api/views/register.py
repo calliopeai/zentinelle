@@ -40,14 +40,19 @@ class BootstrapTokenPermission(BasePermission):
     message = 'Invalid or missing registration credential.'
 
     def has_permission(self, request, view):
+        from collections.abc import Mapping
+
+        raw_data = getattr(request, 'data', None)
+        data = raw_data if isinstance(raw_data, Mapping) else {}
+
         # 1. Single-use EnrollmentToken
         enrollment_token = (
             request.META.get('HTTP_X_ZENTINELLE_ENROLLMENT_TOKEN', '')
-            or (request.data.get('enrollment_token', '') if isinstance(request.data, dict) else '')
+            or data.get('enrollment_token', '')
         )
         if enrollment_token:
             from zentinelle.models.enrollment import EnrollmentToken
-            agent_type = request.data.get('agent_type') if isinstance(request.data, dict) else None
+            agent_type = data.get('agent_type')
             tenant_id, _ = EnrollmentToken.consume(str(enrollment_token).strip(), agent_type=agent_type)
             if tenant_id:
                 request._zentinelle_tenant_id = tenant_id
@@ -56,11 +61,11 @@ class BootstrapTokenPermission(BasePermission):
             return False
 
         # 2. Cryptographic workload attestation (K8s SA JWT, SPIFFE JWT-SVID, AWS STS)
-        attestation = request.data.get('attestation') if isinstance(request.data, dict) else None
+        attestation = data.get('attestation')
         if attestation:
             from zentinelle.services.workload_attestation import (
                 AttestationError, WorkloadAttestationService)
-            tenant_id = request.data.get('tenant_id') if isinstance(request.data, dict) else None
+            tenant_id = data.get('tenant_id')
             try:
                 result = WorkloadAttestationService().verify(
                     attestation=attestation,

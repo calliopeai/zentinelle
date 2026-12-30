@@ -231,7 +231,7 @@ class StandaloneTenantResolver(TenantResolver):
             if user and user.is_active:
                 from zentinelle.models.identity import TenantMembership
                 membership = TenantMembership.objects.filter(
-                    user_id=user.pk, is_active=True
+                    user_id=str(user.pk), is_active=True
                 ).order_by('-is_default', 'created_at').first()
                 resolved_tenant = membership.tenant_id if membership else "default"
                 return AuthContext(

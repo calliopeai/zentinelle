@@ -359,7 +359,7 @@ class OIDCCallbackView(View):
 
         if tenant_id:
             TenantMembership.objects.update_or_create(
-                user=user,
+                user_id=str(user.pk),
                 tenant_id=str(tenant_id),
                 defaults={
                     'role': canonical_role,

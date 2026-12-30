@@ -336,7 +336,7 @@ def provision_saml_user(assertion_data: dict, idp: TenantIdentityProvider):
 
     assign_role(user, canonical_role)
     TenantMembership.objects.update_or_create(
-        user=user,
+        user_id=str(user.pk),
         tenant_id=idp.tenant_id,
         defaults={
             'role': canonical_role,

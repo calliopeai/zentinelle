@@ -50,13 +50,18 @@ def user_has_org_access(user, org_id) -> bool:
     # rows, enforce strict membership isolation (superusers still span tenants).
     pk = getattr(user, 'pk', None)
     if pk and hasattr(user, 'groups') and not getattr(user, 'is_superuser', False):
+        from django.db.utils import OperationalError, ProgrammingError
+
         from zentinelle.models.identity import TenantMembership
-        if TenantMembership.objects.filter(user_id=pk).exists():
-            return TenantMembership.objects.filter(
-                user_id=pk,
-                tenant_id=str(org_id),
-                is_active=True,
-            ).exists()
+        try:
+            if TenantMembership.objects.filter(user_id=str(pk)).exists():
+                return TenantMembership.objects.filter(
+                    user_id=str(pk),
+                    tenant_id=str(org_id),
+                    is_active=True,
+                ).exists()
+        except (OperationalError, ProgrammingError):
+            pass
 
     # The tenant comparison comes first, and the role check is only reached for
     # a Django user. `can_admin` reads `user.groups`, which an agent key's
