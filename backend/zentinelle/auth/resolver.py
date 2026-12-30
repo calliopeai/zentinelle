@@ -46,9 +46,12 @@ class TenantResolver(ABC):
 class StandaloneTenantResolver(TenantResolver):
     """
     Default resolver for self-hosted Zentinelle deployments.
-    Resolves tenant context from ZentinelleLicense records.
+    Resolves tenant context from ZentinelleLicense records (with Enterprise
+    capabilities gated by ``zentinelle.extensions`` as the single source of
+    truth).
     Validates tokens via:
-      - DEBUG mode: any non-empty token accepted
+      - Dev fallback (only when ``settings.DEBUG`` is True AND
+        ``ALLOW_DEV_LICENSE_FALLBACK`` is explicitly enabled)
       - Bearer sk_platform_*: platform API key lookup
       - Bearer sk_agent_*: agent endpoint key lookup
       - Basic <b64>: Django session auth (portal users)
@@ -62,6 +65,35 @@ class StandaloneTenantResolver(TenantResolver):
         "risk_management",
     ]
 
+    @staticmethod
+    def _dev_token_fallback_enabled() -> bool:
+        """Return True only when Django DEBUG is enabled and dev fallback is opted in.
+
+        In production (``settings.DEBUG`` is False), this always fails closed
+        regardless of environment variables.
+        """
+        import os
+
+        from django.conf import settings
+
+        if not getattr(settings, "DEBUG", False):
+            return False
+        if getattr(settings, "ALLOW_DEV_LICENSE_FALLBACK", False):
+            return True
+        return os.environ.get("ALLOW_DEV_LICENSE_FALLBACK", "").lower() in ("1", "true", "yes")
+
+    @classmethod
+    def _resolve_license_features(cls, raw_features) -> List[str]:
+        from zentinelle.extensions import filter_capabilities
+
+        if isinstance(raw_features, dict):
+            candidates = [k for k, v in raw_features.items() if v]
+        elif isinstance(raw_features, (list, tuple)):
+            candidates = list(raw_features)
+        else:
+            candidates = list(cls._DEFAULT_FEATURES)
+        return filter_capabilities(candidates)
+
     def get_tenant(self, tenant_id: str) -> Optional[TenantContext]:
         try:
             from zentinelle.models.license import ZentinelleLicense
@@ -70,34 +102,34 @@ class StandaloneTenantResolver(TenantResolver):
                 import django.utils.timezone as tz
                 if lic.valid_until and lic.valid_until < tz.now():
                     status = "expired"
+                    features: List[str] = []
                 else:
                     status = "active"
+                    features = self._resolve_license_features(lic.features)
                 return TenantContext(
                     tenant_id=tenant_id,
                     name=tenant_id,
                     status=status,
-                    features=list(lic.features.keys()) if isinstance(lic.features, dict) else self._DEFAULT_FEATURES,
+                    features=features,
                     agent_limit=lic.agent_entitlement_count or 1000,
                     plan="self-hosted",
                 )
         except Exception:
             pass
 
-        # No license record — return permissive default for self-hosted
+        # No license record — return MIT Core defaults for self-hosted (never Enterprise)
         return TenantContext(
             tenant_id=tenant_id,
             name=tenant_id,
             status="active",
-            features=self._DEFAULT_FEATURES,
+            features=list(self._DEFAULT_FEATURES),
             agent_limit=1000,
             plan="self-hosted",
         )
 
     def validate_token(self, token: str) -> AuthContext:
-        import os
-
-        # Dev mode: accept any non-empty token
-        if os.environ.get("DEBUG", "False").lower() in ("1", "true", "yes"):
+        # Dev mode fallback: only when settings.DEBUG is True AND explicitly opted in
+        if self._dev_token_fallback_enabled():
             if token:
                 return AuthContext(
                     valid=True,

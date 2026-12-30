@@ -28,8 +28,9 @@ class BootstrapTokenPermission(BasePermission):
     """
     Permission class that validates bootstrap tokens for agent registration.
 
-    In standalone mode, bootstrap tokens are validated against
-    the ZentinelleLicense table.
+    Validates database-issued ``BootstrapToken`` records first, then falls
+    back to HMAC verification using ``ZENTINELLE_BOOTSTRAP_SECRET`` (refusing
+    known dev placeholder secrets in production).
 
     Required header: X-Zentinelle-Bootstrap: <bootstrap_token>
     """
@@ -72,6 +73,15 @@ class BootstrapTokenPermission(BasePermission):
             if not secret:
                 logger.warning(
                     'ZENTINELLE_BOOTSTRAP_SECRET not set; bootstrap registration disabled'
+                )
+                return False
+
+            from django.conf import settings
+
+            from config.secret_guard import PLACEHOLDERS
+            if not getattr(settings, 'DEBUG', False) and secret.strip().lower() in PLACEHOLDERS:
+                logger.warning(
+                    'Refusing dev placeholder ZENTINELLE_BOOTSTRAP_SECRET in production'
                 )
                 return False
 
