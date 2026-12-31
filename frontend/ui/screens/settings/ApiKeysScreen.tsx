@@ -20,9 +20,9 @@ import {
   API_KEY_TONE,
   settingsCrumbs,
   type ApiKey,
+  type CreateApiKeyInput,
   type CreatedApiKey,
   type Loadable,
-  useSettingsLabels,
   formatDate,
 } from "./model";
 
@@ -37,7 +37,7 @@ export interface ApiKeysScreenProps {
   search: string;
   onSearchChange: (search: string) => void;
   /** CreatePlatformAPIKey; throws with the server's `error`. The route then passes the key as `created`. */
-  onCreate: (input: { name: string; scopes: string[] }) => Promise<void>;
+  onCreate: (input: CreateApiKeyInput) => Promise<void>;
   /** RevokeApiKey and DeleteApiKey; each throws with the server's `error`. */
   onRevoke: (key: ApiKey) => Promise<void>;
   onDelete: (key: ApiKey) => Promise<void>;
@@ -74,6 +74,43 @@ const columns = (t: Translate): Column<ApiKey>[] => [
     cell: (k) => (
       <span className="font-mono text-xs">{k.scopes.join(", ")}</span>
     ),
+  },
+  {
+    id: "controls",
+    header: t("controls"),
+    width: "w-56",
+    cell: (k) => {
+      const ips = k.allowedIps ?? [];
+      const graceActive =
+        Boolean(k.graceExpiresAt) &&
+        new Date(k.graceExpiresAt!).getTime() > Date.now();
+      return (
+        <div className="grid gap-1 text-xs">
+          <span>
+            {k.rateLimit != null
+              ? t("rateLimitValue", { count: k.rateLimit })
+              : t("rateLimitUnlimited")}
+          </span>
+          <span
+            className="truncate font-mono text-muted-foreground"
+            title={ips.length > 0 ? ips.join(", ") : t("anyIp")}
+          >
+            {ips.length > 0 ? ips.join(", ") : t("anyIp")}
+          </span>
+          {k.graceExpiresAt && (
+            <div>
+              <StatusBadge tone={graceActive ? "warn" : "muted"}>
+                {graceActive
+                  ? t("graceUntil", {
+                      date: formatDate(k.graceExpiresAt, t("never")),
+                    })
+                  : t("graceExpired")}
+              </StatusBadge>
+            </div>
+          )}
+        </div>
+      );
+    },
   },
   {
     id: "status",

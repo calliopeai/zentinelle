@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { SessionUser } from "@/lib/auth/session";
+import { capabilitiesForRole } from "@/ui/product";
 
 const Capabilities = createContext<readonly string[]>([]);
 
@@ -12,10 +13,9 @@ export function CapabilityProvider({
   user: SessionUser;
   children: React.ReactNode;
 }) {
+  const effective = capabilitiesForRole(user.role, user.capabilities || []);
   return (
-    <Capabilities.Provider value={user.capabilities || []}>
-      {children}
-    </Capabilities.Provider>
+    <Capabilities.Provider value={effective}>{children}</Capabilities.Provider>
   );
 }
 

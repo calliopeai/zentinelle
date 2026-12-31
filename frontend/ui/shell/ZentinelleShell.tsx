@@ -28,6 +28,7 @@ import { AppearanceDialog } from "./AppearanceDialog";
 import { AssistantPlaceholder } from "./AssistantPlaceholder";
 import { LanguageDialog, type LanguageOption } from "./LanguageDialog";
 import { useNavCopy } from "./nav-copy";
+import { TenantSwitcher, type TenantMembershipOption } from "./TenantSwitcher";
 
 export interface ShellLabels {
   assistant: string;
@@ -64,6 +65,11 @@ export interface ZentinelleShellProps {
   /** A tab row in the header, for pages that do not draw their own yet. */
   tabs?: readonly TabNavItem[];
   tabsLabel?: string;
+  /** Active tenant memberships for the header multi-tenant switcher. */
+  tenants?: readonly TenantMembershipOption[];
+  activeTenantId?: string | null;
+  onTenantSwitch?: (tenantId: string) => Promise<void> | void;
+  switchingTenant?: boolean;
   children: React.ReactNode;
 }
 
@@ -95,6 +101,10 @@ export function ZentinelleShell({
   hiddenRoutes,
   tabs,
   tabsLabel,
+  tenants,
+  activeTenantId,
+  onTenantSwitch,
+  switchingTenant,
   children,
 }: ZentinelleShellProps) {
   const t = useTranslations("shell");
@@ -157,6 +167,14 @@ export function ZentinelleShell({
                 tabs={tabs}
                 label={tabsLabel ?? t("pages")}
                 className="mr-auto -my-2 border-b-0 px-0 md:px-0"
+              />
+            )}
+            {tenants && tenants.length > 0 && (
+              <TenantSwitcher
+                tenants={tenants}
+                activeTenantId={activeTenantId}
+                onSwitch={onTenantSwitch}
+                switching={switchingTenant}
               />
             )}
             {/* Beside the content only: below md the shell's top bar opens the dock as a drawer. */}

@@ -44,16 +44,25 @@ import { useDebounced } from "../../shared/use-debounced";
 import { ApiKeysScreen } from "./ApiKeysScreen";
 import { AssistantScreen } from "./AssistantScreen";
 import { GeneralScreen, type GeneralTab } from "./GeneralScreen";
+import { IdentitySettingsScreen } from "./IdentitySettingsScreen";
 import { IntegrationsScreen } from "./IntegrationsScreen";
 import type {
   AstroliftCluster,
   AstroliftInstall,
   CreatedApiKey,
   EnrollmentCode,
+  EnrollmentTokenRequest,
+  EnrollmentTokenResponse,
   Loadable,
+  MFADisableRequest,
+  MFADisableResponse,
+  MFAEnrollResponse,
+  MFAVerifyRequest,
+  MFAVerifyResponse,
   RetentionPolicy,
   RuntimeActions,
   RuntimeSnapshot,
+  TenantIdentitySummary,
 } from "./model";
 import {
   RetentionScreen,
@@ -99,6 +108,13 @@ export interface SettingsRestClient {
   enrollmentCode: () => Promise<EnrollmentCode>;
   disconnect: (id: string) => Promise<unknown>;
   revokeCluster: (id: string) => Promise<unknown>;
+  identityTenants: () => Promise<TenantIdentitySummary>;
+  mfaEnroll: (name: string) => Promise<MFAEnrollResponse>;
+  mfaVerify: (input: MFAVerifyRequest) => Promise<MFAVerifyResponse>;
+  mfaDisable: (input: MFADisableRequest) => Promise<MFADisableResponse>;
+  mintEnrollmentToken: (
+    input: EnrollmentTokenRequest,
+  ) => Promise<EnrollmentTokenResponse>;
 }
 
 export const settingsRest: SettingsRestClient = {
@@ -135,6 +151,19 @@ export const settingsRest: SettingsRestClient = {
     rest(`/settings/astrolift/clusters/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+  identityTenants: async () => {
+    const body =
+      await rest<Partial<TenantIdentitySummary>>("/identity/tenants");
+    return {
+      active_tenant_id: body.active_tenant_id ?? null,
+      tenants: Array.isArray(body.tenants) ? body.tenants : [],
+    };
+  },
+  mfaEnroll: (name) => rest("/identity/mfa/enroll", post({ name })),
+  mfaVerify: (input) => rest("/identity/mfa/verify", post(input)),
+  mfaDisable: (input) => rest("/identity/mfa/disable", post(input)),
+  mintEnrollmentToken: (input) =>
+    rest("/identity/enrollment-tokens", post(input)),
 };
 
 /** A REST read with retry; `null` key skips it. */
@@ -351,6 +380,50 @@ export function ApiKeysConnected({
         }}
         created={created}
         onDismissCreated={() => setCreated(null)}
+      />
+    </AdminOnly>
+  );
+}
+
+/** `/settings/identity`: Enterprise Identity & Access (MFA, SAML/SCIM, workload attestation & enrollment tokens). */
+export function IdentitySettingsConnected({
+  capabilities,
+  client = settingsRest,
+  baseUrl,
+}: {
+  capabilities: readonly string[];
+  client?: SettingsRestClient;
+  baseUrl?: string;
+}) {
+  const identity = useRest(
+    () => client.identityTenants(),
+    capabilities.includes("admin") ? "identity-tenants" : null,
+  );
+  const [origin, setOrigin] = React.useState("");
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setOrigin(window.location.origin), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <AdminOnly capabilities={capabilities} title="identity">
+      <IdentitySettingsScreen
+        tenantId={identity.data?.active_tenant_id ?? ""}
+        baseUrl={baseUrl ?? origin}
+        onMfaEnroll={(name) =>
+          or(() => client.mfaEnroll(name), "Failed to enroll MFA device.")
+        }
+        onMfaVerify={(input) =>
+          or(() => client.mfaVerify(input), "MFA verification failed.")
+        }
+        onMfaDisable={(input) =>
+          or(() => client.mfaDisable(input), "Failed to disable MFA.")
+        }
+        onMintEnrollmentToken={(input) =>
+          or(
+            () => client.mintEnrollmentToken(input),
+            "Failed to mint enrollment token.",
+          )
+        }
       />
     </AdminOnly>
   );
