@@ -161,6 +161,7 @@ export function ConsoleFrame({
               window.location.href = "/auth/login";
             }
           }}
+          onNavigate={(href) => router.push(href)}
           assistant={<AssistantDock />}
           defaultAssistantHidden
           hiddenRoutes={UNBUILT_ROUTES}

@@ -2,6 +2,8 @@
 /* Tokens, the Tailwind theme map, `dark:` on data-mode and the base layer:
  * the shared library, painted with the Zentinelle brand by AppearanceScript. */
 @import "@calliopelabs/ui/preset.css";
+/* Obsidian Sentinel design tokens, atmosphere and sidebar chrome. */
+@import "../ui/theme/obsidian-sentinel.css";
 
 /* ── Chat bubble pulse animation ─────────────────────────────────── */
 @keyframes pulse-subtle {

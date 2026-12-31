@@ -1,4 +1,5 @@
 /* The catalog's stylesheet: Tailwind with the package preset, scanning only the new UI. */
 @import "tailwindcss" source(none);
 @import "@calliopelabs/ui/preset.css";
+@import "../ui/theme/obsidian-sentinel.css";
 @source "../ui";
