@@ -474,7 +474,7 @@ export const ZENTINELLE_NAV: NavModel = [
           {
             key: "mcp-registry",
             label: "MCP Registry",
-            href: "/integrations/mcp",
+            href: "/settings/mcp",
             icon: ServerIcon,
             requires: "admin",
           },

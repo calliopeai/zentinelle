@@ -80,7 +80,7 @@ const meta = {
     onToggleStrictPin: fn(async () => undefined),
   },
   render: (args) => (
-    <ShellStory path="/integrations/mcp" defaultAssistantHidden>
+    <ShellStory path="/settings/mcp" defaultAssistantHidden>
       <McpRegistryScreen {...args} />
     </ShellStory>
   ),
