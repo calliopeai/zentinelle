@@ -9,6 +9,11 @@ import { useEvents } from "@/graphql/events/hooks";
 import { useInteractionLogs } from "@/graphql/interactions/hooks";
 import { useUsageMetrics } from "@/graphql/usage/hooks";
 import { authenticatedFetch } from "@/lib/auth/fetch";
+import {
+  checkRunawayLoop,
+  type LoopCheckRequest,
+  type LoopCheckResult,
+} from "@/lib/loop-check";
 
 import { useListController } from "../../shared/list-controller";
 import { AgentActivityTab } from "./AgentActivityTab";
@@ -17,6 +22,7 @@ import {
   AgentControlsTab,
   type AgentControlData,
   type ControlAction,
+  type ControlActionPayload,
 } from "./AgentControlsTab";
 import { AgentDetailScreen, type AgentTab } from "./AgentDetailScreen";
 import {
@@ -48,7 +54,13 @@ export interface AgentRestClient {
     agentId: string,
   ) => Promise<{ denied: true } | { denied: false; data: AgentControlData }>;
   /** POST /agents/{agent_id}/control. */
-  act: (agentId: string, action: ControlAction) => Promise<void>;
+  act: (
+    agentId: string,
+    action: ControlAction,
+    payload?: ControlActionPayload,
+  ) => Promise<void>;
+  /** POST /observability/loop-check. */
+  loopCheck?: (request: LoopCheckRequest) => Promise<LoopCheckResult>;
   /** GET /effective-policy?endpoint={endpoint id}. */
   effective: (
     endpointId: string,
@@ -84,17 +96,23 @@ export const restClient: AgentRestClient = {
     if (!response.ok) throw new Error(await messageOf(response));
     return { denied: false, data: (await response.json()) as AgentControlData };
   },
-  async act(agentId, action) {
+  async act(agentId, action, payload) {
     const response = await authenticatedFetch(
       `${API_URL}/agents/${encodeURIComponent(agentId)}/control`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({
+          action,
+          ...(payload?.denied_tools
+            ? { denied_tools: payload.denied_tools }
+            : {}),
+        }),
       },
     );
     if (!response.ok) throw new Error(await messageOf(response));
   },
+  loopCheck: checkRunawayLoop,
   async effective(endpointId) {
     const response = await authenticatedFetch(
       `${API_URL}/effective-policy?endpoint=${encodeURIComponent(endpointId)}`,
@@ -252,9 +270,9 @@ function ControlsPanel({
       data={value && !value.denied ? value.data : null}
       error={described(control.error, t("controls"))}
       onRetry={control.retry}
-      onAction={async (action) => {
+      onAction={async (action, payload) => {
         try {
-          await client.act(agentId, action);
+          await client.act(agentId, action, payload);
         } catch (failure) {
           throw described(
             failure instanceof Error ? failure : new Error(),
@@ -263,6 +281,7 @@ function ControlsPanel({
         }
         control.retry();
       }}
+      onLoopCheck={client.loopCheck ?? checkRunawayLoop}
     />
   );
 }

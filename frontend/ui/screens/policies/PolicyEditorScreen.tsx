@@ -32,6 +32,10 @@ import { accessOf } from "./access";
 import { areaCrumb } from "./frame";
 import { usePolicyLabels } from "./labels";
 import { PolicyConfigFields } from "./PolicyConfigFields";
+import {
+  PolicyShadowSimulatorPanel,
+  type PolicyGitOpsClient,
+} from "./PolicyShadowSimulatorPanel";
 
 export type PolicySource = "blank" | "document";
 
@@ -56,6 +60,8 @@ export interface PolicyEditorScreenProps {
   /** CreatePolicy or UpdatePolicy. A rejection is the server's message, shown above the form. */
   onSubmit: (input: CreatePolicyInput) => Promise<unknown>;
   cancelHref: string;
+  /** Optional GitOps & Shadow Simulator client; defaults to REST endpoints. */
+  gitopsClient?: PolicyGitOpsClient;
 }
 
 function initialForm(
@@ -96,6 +102,7 @@ export function PolicyEditorScreen({
   onDraftFromDocument,
   onSubmit,
   cancelHref,
+  gitopsClient,
 }: PolicyEditorScreenProps) {
   const t = useTranslations("policies.policyEditorScreen");
   const { ACTION_OPTIONS, BLOCK_LEVEL_OPTIONS, scopeLabel, typeLabel } =
@@ -407,6 +414,10 @@ export function PolicyEditorScreen({
           </div>
         </div>
       </Section>
+      <PolicyShadowSimulatorPanel
+        draft={{ ...form, policyType }}
+        client={gitopsClient}
+      />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={saving}>
           {saving

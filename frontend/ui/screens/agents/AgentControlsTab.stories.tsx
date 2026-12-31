@@ -17,6 +17,23 @@ const meta = {
     data: control,
     onRetry: fn(),
     onAction: fn<AgentControlsTabProps["onAction"]>(async () => {}),
+    onLoopCheck: fn<NonNullable<AgentControlsTabProps["onLoopCheck"]>>(
+      async () => ({
+        is_loop: true,
+        recommended_action: "contain",
+        total_calls: 5,
+        signals: [
+          {
+            type: "identical_repeat",
+            tool: "search_kb",
+            count: 5,
+            threshold: 4,
+            detail:
+              "Tool 'search_kb' invoked 5 times with identical arguments (threshold 4).",
+          },
+        ],
+      }),
+    ),
   },
 } satisfies Meta<typeof AgentControlsTab>;
 export default meta;
@@ -47,6 +64,35 @@ export const Suspend: Story = {
       within(dialog).getByRole("button", { name: "Suspend" }),
     );
     await waitFor(() => expect(args.onAction).toHaveBeenCalledWith("suspend"));
+  },
+};
+
+export const ContainTools: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      canvas.getByRole("textbox", { name: "Custom denied tool names" }),
+      "shell_exec",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Add" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Apply tool containment" }),
+    );
+    await waitFor(() =>
+      expect(args.onAction).toHaveBeenCalledWith("contain_tools", {
+        denied_tools: expect.arrayContaining(["shell_exec"]),
+      }),
+    );
+  },
+};
+
+export const LoopDetected: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Run loop check" }),
+    );
+    await expect(await canvas.findByText("Loop detected")).toBeInTheDocument();
   },
 };
 

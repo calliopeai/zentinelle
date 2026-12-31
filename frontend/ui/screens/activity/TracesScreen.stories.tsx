@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 
+import type { SessionEvidence } from "@/lib/sessions";
 import type { TraceDetail, TraceSummary } from "@/lib/traces";
 
 import type { Role } from "../../product";
@@ -10,6 +11,47 @@ import {
   TracesScreen,
   type TracesScreenProps,
 } from "./TracesScreen";
+
+const sampleSessionEvidence: SessionEvidence = {
+  schema: "zentinelle.session.evidence.v1",
+  tenant_id: "00000000-0000-0000-0000-000000000001",
+  session_id: "sess-prod-8821",
+  harness: "claude",
+  trace_ids: ["4bf92f3577b34da6a3ce929d0e0e4736"],
+  agent_ids: ["support-triage-agent"],
+  models_used: ["claude-3-7-sonnet"],
+  tools_invoked: ["search_kb", "create_ticket"],
+  policy_decisions: { allowed: 3, denied: 1, ask: 0 },
+  total_tokens: 1558,
+  total_cost_usd: 0.0142,
+  outcome: "passed",
+  started_at: "2026-12-28T06:50:12.000Z",
+  ended_at: "2026-12-28T06:50:13.840Z",
+  event_count: 2,
+  usage_count: 1,
+  evidence_digest:
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  timeline: [
+    {
+      occurred_at: "2026-12-28T06:50:12.120Z",
+      kind: "span",
+      event_type: "agent_host.span",
+      span_id: "11f067aa0ba902b8",
+      span_name: "llm.chat_completion",
+      openinference_span_kind: "LLM",
+      model: "claude-3-7-sonnet",
+      duration_ms: 920,
+    },
+    {
+      occurred_at: "2026-12-28T06:50:13.060Z",
+      kind: "policy_decision",
+      event_type: "policy_violation",
+      tool_name: "shell_exec",
+      decision: "deny",
+      reason: "Tool shell_exec is denied by tool_permission policy.",
+    },
+  ],
+};
 
 const sampleTraces: TraceSummary[] = [
   {
@@ -160,11 +202,32 @@ export const WithWaterfallSelected: Story = {
   ...screenStory({
     selectedTraceId: sampleDetail.trace_id,
     selectedTrace: sampleDetail,
+    selectedSessionId: sampleDetail.session_id,
+    sessionEvidence: sampleSessionEvidence,
   }),
-  play: async () => {
-    await screen.findByText("Trace waterfall");
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole("heading", { name: "Trace waterfall" });
     await screen.findByText("llm.chat_completion");
     await screen.findByText("gen_ai.request.model=claude-3-7-sonnet");
+  },
+};
+
+export const WithSessionEvidenceSelected: Story = {
+  ...screenStory({
+    selectedTraceId: sampleDetail.trace_id,
+    selectedTrace: sampleDetail,
+    selectedSessionId: sampleDetail.session_id,
+    sessionEvidence: sampleSessionEvidence,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("tab", { name: "Session evidence" }),
+    );
+    await expect(
+      await canvas.findByTestId("session-evidence-digest"),
+    ).toHaveTextContent(sampleSessionEvidence.evidence_digest);
   },
 };
 
