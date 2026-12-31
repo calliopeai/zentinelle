@@ -23,7 +23,7 @@ export interface ShellStoryProps extends Partial<
 }
 
 function AtPath({ role, children, ...props }: Omit<ShellStoryProps, "path">) {
-  const { path } = usePath();
+  const { path, go } = usePath();
   const [locale, setLocale] = React.useState("en");
   return (
     <ZentinelleShell
@@ -34,6 +34,7 @@ function AtPath({ role, children, ...props }: Omit<ShellStoryProps, "path">) {
       locales={STORY_LOCALES}
       onLocaleChange={setLocale}
       onSignOut={() => {}}
+      onNavigate={go}
       {...props}
     >
       {typeof children === "function" ? children(path) : children}

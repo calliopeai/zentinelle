@@ -2,7 +2,6 @@
 
 import {
   AppShell,
-  BrandMark,
   Button,
   RailPanel,
   Sidebar,
@@ -12,6 +11,7 @@ import {
   localizeNav,
   useRailState,
   useRailWidth,
+  useUI,
   type TabNavItem,
 } from "@calliopelabs/ui";
 import {
@@ -26,8 +26,10 @@ import * as React from "react";
 import { navFor } from "../product";
 import { AppearanceDialog } from "./AppearanceDialog";
 import { AssistantPlaceholder } from "./AssistantPlaceholder";
+import { CommandPalette, buildCommandPaletteItems } from "./CommandPalette";
 import { LanguageDialog, type LanguageOption } from "./LanguageDialog";
 import { useNavCopy } from "./nav-copy";
+import { PostureTopbar, type SentinelPosture } from "./PostureTopbar";
 import { TenantSwitcher, type TenantMembershipOption } from "./TenantSwitcher";
 
 export interface ShellLabels {
@@ -70,13 +72,63 @@ export interface ZentinelleShellProps {
   activeTenantId?: string | null;
   onTenantSwitch?: (tenantId: string) => Promise<void> | void;
   switchingTenant?: boolean;
+  /** Runtime enforcement posture shown in the persistent posture topbar. */
+  posture?: SentinelPosture;
+  /** Pending human-in-the-loop approvals shown in the topbar pill. */
+  pendingApprovals?: number;
+  /** Router navigation handler used by the ⌘K command palette. */
+  onNavigate?: (href: string) => void;
   children: React.ReactNode;
 }
 
-const MARK = (
-  // eslint-disable-next-line @next/next/no-img-element -- the package hands the mark through as-is; next/image is not app-agnostic.
-  <img src="/logo-icon.svg" alt="" width={24} height={24} />
-);
+function SentinelBrandLockup({ collapsed = false }: { collapsed?: boolean }) {
+  const { Link } = useUI();
+  if (collapsed) {
+    return (
+      <Link
+        href="/dashboard"
+        aria-label="Zentinelle"
+        className="focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 shadow-[0_0_16px_rgba(34,211,238,0.22)] transition-shadow hover:shadow-[0_0_20px_rgba(34,211,238,0.38)] focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark works in both Next.js and Storybook */}
+        <img
+          src="/logo-icon.svg"
+          alt=""
+          width={18}
+          height={18}
+          className="size-4.5"
+        />
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href="/dashboard"
+      className="focus-visible:ring-ring group flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 focus-visible:ring-2 focus-visible:outline-none"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 shadow-[0_0_16px_rgba(34,211,238,0.22)] transition-shadow group-hover:shadow-[0_0_22px_rgba(34,211,238,0.38)]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark works in both Next.js and Storybook */}
+        <img
+          src="/logo-icon.svg"
+          alt=""
+          width={18}
+          height={18}
+          className="size-4.5"
+        />
+      </span>
+      <span className="flex min-w-0 flex-col leading-none">
+        <span className="flex items-center gap-1.5">
+          <span className="font-head text-sidebar-foreground truncate text-sm font-semibold tracking-[0.12em] uppercase">
+            Zentinelle
+          </span>
+          <span className="shrink-0 rounded border border-cyan-400/30 bg-cyan-400/10 px-1 py-0.5 font-mono text-[9px] leading-none font-semibold tracking-[0.14em] text-cyan-300 uppercase">
+            Sentinel
+          </span>
+        </span>
+      </span>
+    </Link>
+  );
+}
 
 /**
  * The Zentinelle AI console frame (ui-overhaul-ia §5): the seven areas on
@@ -105,6 +157,9 @@ export function ZentinelleShell({
   activeTenantId,
   onTenantSwitch,
   switchingTenant,
+  posture = "enforcing",
+  pendingApprovals,
+  onNavigate,
   children,
 }: ZentinelleShellProps) {
   const t = useTranslations("shell");
@@ -154,6 +209,27 @@ export function ZentinelleShell({
   const [dialog, setDialog] = React.useState<"language" | "appearance" | null>(
     null,
   );
+  const [commandOpen, setCommandOpen] = React.useState(false);
+
+  const commandItems = React.useMemo(
+    () => buildCommandPaletteItems(nav),
+    [nav],
+  );
+
+  React.useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k" &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <>
@@ -161,33 +237,42 @@ export function ZentinelleShell({
         onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
         onToggleRightRail={() => setDockHidden(!dockHidden)}
         header={
-          <div className="flex w-full min-w-0 items-center justify-end gap-2">
-            {tabs && tabs.length > 0 && (
-              <TabNav
-                tabs={tabs}
-                label={tabsLabel ?? t("pages")}
-                className="mr-auto -my-2 border-b-0 px-0 md:px-0"
+          <div className="flex w-full min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3">
+              {tabs && tabs.length > 0 && (
+                <TabNav
+                  tabs={tabs}
+                  label={tabsLabel ?? t("pages")}
+                  className="-my-2 border-b-0 px-0 md:px-0"
+                />
+              )}
+              <PostureTopbar
+                posture={posture}
+                pendingApprovals={pendingApprovals}
+                onOpenCommandPalette={() => setCommandOpen(true)}
               />
-            )}
-            {tenants && tenants.length > 0 && (
-              <TenantSwitcher
-                tenants={tenants}
-                activeTenantId={activeTenantId}
-                onSwitch={onTenantSwitch}
-                switching={switchingTenant}
-              />
-            )}
-            {/* Beside the content only: below md the shell's top bar opens the dock as a drawer. */}
-            <Button
-              size="sm"
-              variant={dockHidden ? "outline" : "secondary"}
-              aria-pressed={!dockHidden}
-              title={t("assistantShortcut", { label: labels.assistant })}
-              onClick={() => setDockHidden(!dockHidden)}
-              className="hidden md:inline-flex"
-            >
-              <SparklesIcon aria-hidden /> {labels.assistant}
-            </Button>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {tenants && tenants.length > 0 && (
+                <TenantSwitcher
+                  tenants={tenants}
+                  activeTenantId={activeTenantId}
+                  onSwitch={onTenantSwitch}
+                  switching={switchingTenant}
+                />
+              )}
+              {/* Beside the content only: below md the shell's top bar opens the dock as a drawer. */}
+              <Button
+                size="sm"
+                variant={dockHidden ? "outline" : "secondary"}
+                aria-pressed={!dockHidden}
+                title={t("assistantShortcut", { label: labels.assistant })}
+                onClick={() => setDockHidden(!dockHidden)}
+                className="hidden md:inline-flex"
+              >
+                <SparklesIcon aria-hidden /> {labels.assistant}
+              </Button>
+            </div>
           </div>
         }
         sidebar={
@@ -196,10 +281,8 @@ export function ZentinelleShell({
             active={active}
             collapsed={sidebarCollapsed}
             onCollapsedChange={setSidebarCollapsed}
-            header={<BrandMark href="/dashboard" mark={MARK} />}
-            headerCollapsed={
-              <BrandMark href="/dashboard" mark={MARK} collapsed />
-            }
+            header={<SentinelBrandLockup />}
+            headerCollapsed={<SentinelBrandLockup collapsed />}
             footer={
               <UserMenu
                 name={user.name}
@@ -269,6 +352,18 @@ export function ZentinelleShell({
         open={dialog === "appearance"}
         onOpenChange={(open) => setDialog(open ? "appearance" : null)}
         title={labels.appearance}
+      />
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        items={commandItems}
+        onSelect={(item) => {
+          if (onNavigate) {
+            onNavigate(item.href);
+          } else if (typeof window !== "undefined") {
+            window.location.assign(item.href);
+          }
+        }}
       />
     </>
   );

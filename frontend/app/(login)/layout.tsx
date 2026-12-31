@@ -4,8 +4,6 @@ export default function LoginLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center">
-      {children}
-    </div>
+    <div className="min-h-screen bg-[#060911] text-slate-100">{children}</div>
   );
 }

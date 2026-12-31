@@ -174,3 +174,56 @@ export const Mobile: Story = {
   globals: { viewport: { value: "mobile2", isRotated: false } },
   render: () => <ShellStory path="/agents">{page}</ShellStory>,
 };
+
+/** Obsidian Sentinel light mode keeps the high-contrast midnight obsidian rail. */
+export const LightModeSentinel: Story = {
+  globals: { ground: "mist" },
+  render: () => (
+    <ShellStory
+      path="/policies"
+      defaultAssistantHidden
+      posture="enforcing"
+      pendingApprovals={3}
+    >
+      <PageFrame title="Policies">
+        <EmptyState title="Policies render on the cool-slate Obsidian Sentinel light canvas" />
+      </PageFrame>
+    </ShellStory>
+  ),
+};
+
+/** Command palette opens from the topbar ⌘K trigger and navigates cleanly. */
+export const CommandPaletteJump: Story = {
+  render: () => (
+    <ShellStory
+      path="/dashboard"
+      defaultAssistantHidden
+      posture="enforcing"
+      pendingApprovals={2}
+    >
+      {(current) => (
+        <PageFrame title={`Route: ${current}`}>
+          <EmptyState title="Press ⌘K or click the topbar trigger to jump routes" />
+        </PageFrame>
+      )}
+    </ShellStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(canvas.getByTestId("posture-badge")).toHaveTextContent(
+      "ENFORCING",
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Open command palette" }),
+    );
+    const input = await body.findByRole("textbox", {
+      name: "Search Zentinelle routes",
+    });
+    await userEvent.type(input, "ai-bom");
+    await userEvent.keyboard("{Enter}");
+    await expect(
+      canvas.getByRole("heading", { name: "Route: /compliance/ai-bom" }),
+    ).toBeInTheDocument();
+  },
+};
