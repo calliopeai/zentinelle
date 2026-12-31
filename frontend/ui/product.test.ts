@@ -59,7 +59,19 @@ describe("Zentinelle navigation (ui-overhaul-ia §4)", () => {
     }
     const adminFns = functionsOf(navFor(ROLE_CAPABILITIES.admin));
     expect(adminFns).toContain("identity");
-    expect(adminFns).toHaveLength(25);
+    expect(adminFns).toContain("mcp-registry");
+    expect(adminFns).toContain("ai-bom");
+    expect(adminFns).toContain("finops");
+    expect(adminFns).toHaveLength(28);
+
+    // FinOps Insights respects view_finops capability
+    expect(functionsOf(navFor(ROLE_CAPABILITIES.finops_analyst))).toContain(
+      "finops",
+    );
+    expect(functionsOf(navFor(ROLE_CAPABILITIES.viewer))).not.toContain(
+      "finops",
+    );
+    expect(functionsOf(navFor(ROLE_CAPABILITIES.viewer))).toContain("ai-bom");
   });
 
   it("keeps the Astrolift deeplinks inside their areas", () => {
