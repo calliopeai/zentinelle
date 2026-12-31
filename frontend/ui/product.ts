@@ -29,14 +29,17 @@ import {
   KeyRoundIcon,
   LayoutDashboardIcon,
   LibraryIcon,
+  PackageCheckIcon,
   PlugIcon,
   ScaleIcon,
   ScrollTextIcon,
+  ServerIcon,
   SettingsIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   SirenIcon,
   SparklesIcon,
+  TrendingUpIcon,
   UsersIcon,
   WebhookIcon,
 } from "lucide-react";
@@ -374,6 +377,12 @@ export const ZENTINELLE_NAV: NavModel = [
             icon: ScaleIcon,
           },
           {
+            key: "ai-bom",
+            label: "AI-BOM & Assurance",
+            href: "/compliance/ai-bom",
+            icon: PackageCheckIcon,
+          },
+          {
             key: "evidence",
             label: "Evidence",
             href: "/evidence",
@@ -402,6 +411,13 @@ export const ZENTINELLE_NAV: NavModel = [
             label: "Usage",
             href: "/usage",
             icon: BarChart3Icon,
+          },
+          {
+            key: "finops",
+            label: "FinOps Insights",
+            href: "/usage/finops",
+            icon: TrendingUpIcon,
+            requires: "view_finops",
           },
           {
             key: "models",
@@ -453,6 +469,13 @@ export const ZENTINELLE_NAV: NavModel = [
             label: "Integrations",
             href: "/settings/astrolift",
             icon: WebhookIcon,
+            requires: "admin",
+          },
+          {
+            key: "mcp-registry",
+            label: "MCP Registry",
+            href: "/integrations/mcp",
+            icon: ServerIcon,
             requires: "admin",
           },
           {
