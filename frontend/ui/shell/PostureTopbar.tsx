@@ -72,7 +72,7 @@ export function PostureTopbar({
       <span
         data-testid="posture-badge"
         data-posture={posture}
-        className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-semibold tracking-[0.12em] ${meta.pillClass}`}
+        className={`hidden h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-semibold tracking-[0.12em] md:inline-flex ${meta.pillClass}`}
       >
         <span
           aria-hidden="true"
@@ -88,7 +88,7 @@ export function PostureTopbar({
             ? `Pending approvals (${pendingApprovals})`
             : "Pending approvals"
         }
-        className="border-border bg-card/80 text-foreground hover:border-primary/40 hover:bg-accent/60 focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="border-border bg-card/80 text-foreground hover:border-primary/40 hover:bg-accent/60 focus-visible:ring-ring hidden h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none sm:inline-flex"
       >
         <ClipboardCheckIcon
           aria-hidden="true"
@@ -109,11 +109,11 @@ export function PostureTopbar({
         type="button"
         onClick={onOpenCommandPalette}
         aria-label="Open command palette"
-        className="border-border bg-card/80 text-muted-foreground hover:border-primary/40 hover:text-foreground focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-2 rounded-md border px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="border-border bg-card/80 text-muted-foreground hover:border-primary/40 hover:text-foreground focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none sm:gap-2 sm:px-2.5"
       >
         <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="hidden lg:inline">Jump to…</span>
-        <kbd className="border-border bg-muted/80 text-foreground rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium">
+        <kbd className="border-border bg-muted/80 text-foreground hidden rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium sm:inline">
           ⌘K
         </kbd>
       </button>
